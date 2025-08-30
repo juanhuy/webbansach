@@ -1,0 +1,53 @@
+/* Contact.css */
+
+.contact-container {
+  padding-top: 40px; /* tương đương pt-10 */
+  border-top: 1px solid #e5e7eb; /* border-t */
+  text-align: center;
+  font-size: 1.5rem; /* text-2xl */
+}
+
+.contact-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.5rem; /* gap-10 */
+  margin: 2.5rem 0 7rem 0; /* my-10 + mb-28 */
+}
+
+.contact-image {
+  width: 100%;
+  max-width: 480px;
+}
+
+.contact-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.5rem; /* gap-6 */
+}
+
+.contact-info p {
+  color: #6b7280; /* text-gray-500 */
+}
+
+.contact-info p.title {
+  font-weight: 600; /* font-semibold */
+  font-size: 1.25rem; /* text-xl */
+  color: #4b5563; /* text-gray-600 */
+}
+
+.contact-button {
+  border: 1px solid black;
+  padding: 1rem 2rem; /* px-8 py-4 */
+  font-size: 0.875rem; /* text-sm */
+  background-color: white;
+  transition: all 0.5s ease;
+  cursor: pointer;
+}
+
+.contact-button:hover {
+  background-color: black;
+  color: white;
+}

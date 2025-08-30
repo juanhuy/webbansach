@@ -1,0 +1,141 @@
+/* Product.css */
+
+/* Container chính */
+.product-page {
+  border-top: 2px solid #e5e7eb;
+  padding-top: 2.5rem;
+  opacity: 1;
+  transition: opacity 0.5s ease-in;
+}
+
+/* Layout chung */
+.product-layout {
+  display: flex;
+  gap: 3rem;
+  flex-direction: column;
+}
+@media (min-width: 640px) {
+  .product-layout {
+    flex-direction: row;
+  }
+}
+
+/* Thumbnail list */
+.thumbnail-list {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+}
+@media (min-width: 640px) {
+  .thumbnail-list {
+    flex-direction: column;
+    overflow-y: auto;
+    width: 18.7%;
+  }
+}
+
+.thumbnail {
+  width: 142px;
+  height: 120px;
+  object-fit: cover;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-bottom: 0.75rem;
+}
+
+/* Product detail */
+.product-title {
+  font-weight: 500;
+  font-size: 1.5rem;
+  margin-top: 0.5rem;
+}
+
+.product-price {
+  margin-top: 1.25rem;
+  font-size: 1.875rem;
+  font-weight: 500;
+}
+
+.product-desc {
+  margin-top: 1.25rem;
+  color: #6b7280;
+  max-width: 80%;
+}
+
+/* Size buttons */
+.size-btn {
+  border: 1px solid #d1d5db;
+  background: white;
+  color: #374151;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+  transition: 0.2s;
+  cursor: pointer;
+  position: relative;
+}
+.size-btn:hover {
+  border-color: #9ca3af;
+  background: #f9fafb;
+}
+.size-btn.active {
+  border-color: #f97316;
+  background: #fff7ed;
+  color: #ea580c;
+}
+.size-btn.disabled {
+  border-color: #e5e7eb;
+  background: #f9fafb;
+  color: #d1d5db;
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* Add to cart button */
+.add-btn {
+  background: black;
+  color: white;
+  font-size: 0.875rem;
+  padding: 0.75rem 2rem;
+  font-weight: 500;
+  transition: 0.2s;
+}
+.add-btn:hover {
+  background: #1f2937;
+}
+.add-btn:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+}
+.tab-btn {
+  border: 1px solid #d1d5db;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+}
+.tab-btn.active {
+  font-weight: bold;
+  background: #f3f4f6;
+}
+
+/* Review card */
+.review-card {
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+}
+.review-user {
+  font-weight: 600;
+}
+.review-date {
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+.review-content {
+  margin-top: 0.5rem;
+  color: #374151;
+}

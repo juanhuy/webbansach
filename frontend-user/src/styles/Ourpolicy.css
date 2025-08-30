@@ -1,0 +1,37 @@
+.our-policy {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 3rem;
+  text-align: center;
+  padding: 5rem 0;
+  font-size: 0.75rem; /* tương ứng text-xs */
+  color: #374151; /* text-gray-700 */
+}
+
+@media (min-width: 640px) {
+  .our-policy {
+    flex-direction: row;
+    gap: 0.5rem;
+    font-size: 0.875rem; /* sm:text-sm */
+  }
+}
+
+@media (min-width: 768px) {
+  .our-policy {
+    font-size: 1rem; /* md:text-base */
+  }
+}
+
+.our-policy-item img {
+  width: 3rem; /* w-12 */
+  margin: 0 auto 1.25rem auto; /* m-auto mb-5 */
+}
+
+.our-policy-item p:first-of-type {
+  font-weight: 600; /* font-semibold */
+}
+
+.our-policy-item p:last-of-type {
+  color: #9ca3af; /* text-gray-400 */
+}

@@ -1,0 +1,145 @@
+.orders-container {
+  border-top: 1px solid #ddd;
+  padding-top: 4rem;
+}
+
+.orders-title {
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.no-orders {
+  text-align: center;
+  color: gray;
+  padding: 2rem 0;
+}
+
+.order-card {
+  border-top: 1px solid #ddd;
+  border-bottom: 1px solid #ddd;
+  padding: 1rem 0;
+  color: #444;
+}
+
+.order-header {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.order-info {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+
+.order-total {
+  font-weight: 500;
+}
+
+.order-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.status-dot.green { background: green; }
+.status-dot.red { background: red; }
+
+.order-item {
+  display: flex;
+  gap: 1rem;
+  border-top: 1px solid #eee;
+  padding: 0.5rem 0;
+  align-items: center;
+}
+
+.item-image {
+  width: 80px;
+  height: auto;
+}
+
+.item-details {
+  flex: 1;
+}
+
+.item-name {
+  font-weight: 500;
+}
+
+.item-meta {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.btn-refresh,
+.btn-cancel,
+.btn-review,
+.btn-submit,
+.btn-danger {
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-refresh { border: 1px solid #aaa; background: #fff; }
+.btn-cancel { background: gray; color: white; }
+.btn-review { background: #2563eb; color: white; }
+.btn-submit { background: black; color: white; }
+.btn-danger { background: red; color: white; }
+
+.reviewed-label {
+  color: green;
+  font-size: 0.9rem;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.star {
+  width: 24px;
+  height: 24px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

@@ -1,0 +1,133 @@
+/* Cart.css */
+
+.cart-container {
+  border-top: 1px solid #ddd;
+  padding-top: 3.5rem;
+    padding-left: 20px;
+    padding-right: 40px;
+}
+
+.cart-title {
+  font-size: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.cart-item {
+  padding: 1rem 0;
+  border-top: 1px solid #ddd;
+  border-bottom: 1px solid #ddd;
+  color: #374151; /* text-gray-700 */
+  display: grid;
+  grid-template-columns: 4fr 0.5fr 0.5fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+@media (min-width: 640px) {
+  .cart-item {
+    grid-template-columns: 4fr 2fr 0.5fr;
+  }
+}
+
+.cart-item-left {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.cart-item-img {
+  width: 4rem;
+}
+
+@media (min-width: 640px) {
+  .cart-item-img {
+    width: 5rem;
+  }
+}
+
+.cart-item-name {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.cart-item-details {
+  margin-top: 0.5rem;
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.cart-size {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid #ddd;
+  background: #f8fafc; /* slate-50 */
+}
+
+.cart-stock {
+  font-size: 0.875rem;
+  color: #6b7280; /* text-gray-500 */
+  margin-top: 0.25rem;
+}
+
+.cart-qty-input {
+  border: 1px solid #ddd;
+  max-width: 2.5rem;
+  padding: 0.25rem 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .cart-qty-input {
+    max-width: 5rem;
+  }
+}
+
+.cart-remove {
+  width: 1rem;
+  cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .cart-remove {
+    width: 1.25rem;
+    margin-right: 1rem;
+  }
+}
+
+.cart-summary {
+  display: flex;
+  justify-content: flex-end;
+  margin: 5rem 0;
+}
+
+.cart-summary-box {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .cart-summary-box {
+    max-width: 450px;
+  }
+}
+
+.cart-checkout-btn {
+  text-align: right;
+}
+
+.cart-checkout-btn button {
+  font-size: 0.875rem;
+  margin: 2rem 0;
+  padding: 0.75rem 2rem;
+  border: none;
+  cursor: pointer;
+}
+
+.cart-checkout-btn button.enabled {
+  background: #000;
+  color: #fff;
+}
+
+.cart-checkout-btn button.disabled {
+  background: #9ca3af;
+  color: #fff;
+  cursor: not-allowed;
+}

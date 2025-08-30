@@ -1,0 +1,53 @@
+.best-seller {
+  margin: 2.5rem 0; /* my-10 */
+}
+
+.best-seller-header {
+  text-align: center;
+  font-size: 1.875rem; /* text-3xl */
+  padding: 2rem 0; /* py-8 */
+}
+
+.best-seller-header p {
+  width: 75%;
+  margin: auto;
+  font-size: 0.75rem; /* text-xs */
+  color: #4b5563; /* text-gray-600 */
+}
+
+@media (min-width: 640px) {
+  .best-seller-header p {
+    font-size: 0.875rem; /* sm:text-sm */
+  }
+}
+
+@media (min-width: 768px) {
+  .best-seller-header p {
+    font-size: 1rem; /* md:text-base */
+  }
+}
+
+.best-seller-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr); /* grid-cols-2 */
+  gap: 1rem; /* gap-4 */
+  row-gap: 1.5rem; /* gap-y-6 */
+}
+
+@media (min-width: 640px) {
+  .best-seller-grid {
+    grid-template-columns: repeat(3, 1fr); /* sm:grid-cols-3 */
+  }
+}
+
+@media (min-width: 768px) {
+  .best-seller-grid {
+    grid-template-columns: repeat(4, 1fr); /* md:grid-cols-4 */
+  }
+}
+
+@media (min-width: 1024px) {
+  .best-seller-grid {
+    grid-template-columns: repeat(5, 1fr); /* lg:grid-cols-5 */
+  }
+}

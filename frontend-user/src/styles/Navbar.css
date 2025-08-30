@@ -1,0 +1,159 @@
+/* reset cơ bản */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+ul {
+  list-style: none;
+}
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Navbar container */
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 20px; /* py-5 */
+  font-weight: 500; /* font-medium */
+
+}
+
+/* logo */
+.navbar__logo {
+  width: 144px; /* w-36 */
+}
+
+/* nav links */
+.navbar__links {
+  display: none;
+  gap: 20px;
+  font-size: 14px;
+  color: #374151; /* text-gray-700 */
+}
+@media (min-width: 640px) {
+  .navbar__links {
+    display: flex;
+  }
+}
+.navbar__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.navbar__link hr {
+  width: 50%;
+  height: 1.5px;
+  background: #374151;
+  border: none;
+  display: none;
+}
+
+/* actions */
+.navbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 24px; /* gap-6 */
+}
+.icon {
+  width: 20px;
+  cursor: pointer;
+}
+
+/* profile dropdown */
+.profile {
+  position: relative;
+}
+.dropdown {
+  position: absolute;
+  right: 0;
+  padding-top: 16px;
+  display: none;
+}
+.profile:hover .dropdown {
+  display: block;
+}
+.dropdown__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 144px; /* w-36 */
+  padding: 12px 20px;
+  background: #f1f5f9; /* slate-100 */
+  color: #6b7280; /* text-gray-500 */
+  border-radius: 6px;
+}
+.dropdown__menu p {
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.dropdown__menu p:hover {
+  color: black;
+}
+
+/* cart */
+.cart {
+  position: relative;
+}
+.cart__count {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 16px;
+  height: 16px;
+  font-size: 8px;
+  text-align: center;
+  line-height: 16px;
+  background: black;
+  color: white;
+  border-radius: 50%;
+}
+
+/* mobile menu icon */
+.menu {
+  display: block;
+}
+@media (min-width: 640px) {
+  .menu {
+    display: none;
+  }
+}
+
+/* sidebar */
+.sidebar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  background: white;
+  width: 0;
+  transition: all 0.3s;
+}
+.sidebar--open {
+  width: 100%;
+}
+.sidebar__content {
+  display: flex;
+  flex-direction: column;
+  color: #4b5563;
+}
+.sidebar__back {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  cursor: pointer;
+}
+.back__icon {
+  height: 16px;
+  transform: rotate(180deg);
+}
+.sidebar__content a {
+  padding: 8px 0 8px 24px;
+  border-top: 1px solid #e5e7eb;
+}

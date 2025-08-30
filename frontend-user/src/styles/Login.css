@@ -1,0 +1,66 @@
+/* Form container */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 90%;
+  margin: 3.5rem auto 0;
+  gap: 1rem;
+  color: #1f2937; /* text-gray-800 */
+}
+
+@media (min-width: 640px) {
+  .login-form {
+    max-width: 24rem; /* sm:max-w-96 */
+  }
+}
+
+/* Header */
+.login-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 2.5rem 0 0.5rem;
+}
+
+.login-title {
+  font-family: 'Prata', serif;
+  font-size: 1.875rem;
+}
+
+.login-header hr {
+  border: none;
+  height: 1.5px;
+  width: 2rem;
+  background-color: #1f2937;
+}
+
+/* Inputs */
+.login-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #1f2937;
+}
+
+/* Row between links */
+.login-links {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.875rem;
+  margin-top: -0.5rem;
+}
+
+.login-links p {
+  cursor: pointer;
+}
+
+/* Button */
+.login-btn {
+  background-color: black;
+  color: white;
+  font-weight: 300;
+  padding: 0.5rem 2rem;
+  margin-top: 1rem;
+  cursor: pointer;
+}
