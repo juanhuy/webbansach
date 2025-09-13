@@ -27,13 +27,15 @@ const mysqlConfig = {
 };
 
 // MongoDB configuration
+// MongoDB configuration
 const mongoConfig = {
-    uri: process.env.MONGO_URI || 'mongodb://localhost:27017/kol_stats',
+    uri: process.env.MONGO_URI || 'mongodb+srv://huyjuan2004:19082004@cluster0.2crk4g8.mongodb.net/kol_stats?retryWrites=true&w=majority&appName=Cluster0',
     options: {
         useNewUrlParser: true,
         useUnifiedTopology: true
     }
 };
+
 
 module.exports = {
     mysqlConfig,
