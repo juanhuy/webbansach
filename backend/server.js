@@ -1,4 +1,5 @@
 require('dotenv').config();
+
 const app = require('./src/app');
 const { sequelize, testConnection } = require('./src/models/mysql');
 const { connectMongoDB } = require('./src/models/mongodb');

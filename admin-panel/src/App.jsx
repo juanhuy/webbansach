@@ -12,7 +12,11 @@ import OrderDashboard from './pages/OrderDashboard'
 import Dashboard from './pages/Dashboard'
 import ReviewManagement from './pages/ReviewManagement'
 
-export const backendUrl = import.meta.env.VITE_BACKEND_URL
+// export const backendUrl = import.meta.env.VITE_BACKEND_URL
+// trước: export const backendUrl = import.meta.env.VITE_BACKEND_URL
+export const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000'
+// ...existing code...
+
 export const currency = '$'
 
 const App = () => {

@@ -67,7 +67,7 @@ CREATE TABLE product (
   category_id INT,
   subCategory_id INT,
   reviews_count INT DEFAULT 0,
-  commission_rate INT,
+  -- commission_rate INT,
   creation_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   modified_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (category_id) REFERENCES category(category_id)
@@ -118,45 +118,45 @@ CREATE TABLE cart_item (
   FOREIGN KEY (inventory_id) REFERENCES product_inventory(inventory_id)
 );
 
--- Influencer tier table
-CREATE TABLE influencer_tier (
-  tier_id INT AUTO_INCREMENT PRIMARY KEY,
-  tier_name VARCHAR(50) NOT NULL,
-  min_successful_purchases INT NOT NULL,
-  commission_rate DECIMAL(5, 2) NOT NULL
-);
+-- -- Influencer tier table
+-- CREATE TABLE influencer_tier (
+--   tier_id INT AUTO_INCREMENT PRIMARY KEY,
+--   tier_name VARCHAR(50) NOT NULL,
+--   min_successful_purchases INT NOT NULL,
+--   commission_rate DECIMAL(5, 2) NOT NULL
+-- );
 
--- Influencer table
-CREATE TABLE influencer (
-  influencer_id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL UNIQUE,
-  status VARCHAR(20) NOT NULL,
-  status_reason VARCHAR(255),
-  tier_id INT,
-  modified_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(user_id),
-  FOREIGN KEY (tier_id) REFERENCES influencer_tier(tier_id)
-);
+-- -- Influencer table
+-- CREATE TABLE influencer (
+--   influencer_id INT AUTO_INCREMENT PRIMARY KEY,
+--   user_id INT NOT NULL UNIQUE,
+--   status VARCHAR(20) NOT NULL,
+--   status_reason VARCHAR(255),
+--   tier_id INT,
+--   modified_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+--   FOREIGN KEY (user_id) REFERENCES users(user_id),
+--   FOREIGN KEY (tier_id) REFERENCES influencer_tier(tier_id)
+-- );
 
--- Influencer social link table
-CREATE TABLE influencer_social_link (
-  link_id INT AUTO_INCREMENT PRIMARY KEY,
-  influencer_id INT NOT NULL,
-  platform VARCHAR(50) NOT NULL,
-  profile_link VARCHAR(255) NOT NULL,
-  FOREIGN KEY (influencer_id) REFERENCES influencer(influencer_id)
-);
+-- -- Influencer social link table
+-- CREATE TABLE influencer_social_link (
+--   link_id INT AUTO_INCREMENT PRIMARY KEY,
+--   influencer_id INT NOT NULL,
+--   platform VARCHAR(50) NOT NULL,
+--   profile_link VARCHAR(255) NOT NULL,
+--   FOREIGN KEY (influencer_id) REFERENCES influencer(influencer_id)
+-- );
 
--- Influencer affiliate link table
-CREATE TABLE influencer_affiliate_link (
-  link_id INT AUTO_INCREMENT PRIMARY KEY,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  affliate_link VARCHAR(255) NOT NULL,
-  influencer_id INT NOT NULL,
-  product_id INT NOT NULL,
-  FOREIGN KEY (influencer_id) REFERENCES influencer(influencer_id),
-  FOREIGN KEY (product_id) REFERENCES product(product_id)
-);
+-- -- Influencer affiliate link table
+-- CREATE TABLE influencer_affiliate_link (
+--   link_id INT AUTO_INCREMENT PRIMARY KEY,
+--   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+--   affliate_link VARCHAR(255) NOT NULL,
+--   influencer_id INT NOT NULL,
+--   product_id INT NOT NULL,
+--   FOREIGN KEY (influencer_id) REFERENCES influencer(influencer_id),
+--   FOREIGN KEY (product_id) REFERENCES product(product_id)
+-- );
 
 -- Order table
 CREATE TABLE `order` (
@@ -178,12 +178,12 @@ CREATE TABLE order_item (
   order_id INT NOT NULL,
   inventory_id INT NOT NULL,
   quantity INT NOT NULL DEFAULT 1,
-  link_id INT,
+  -- link_id INT,
   creation_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   modified_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (order_id) REFERENCES `order`(order_id),
   FOREIGN KEY (inventory_id) REFERENCES product_inventory(inventory_id),
-  FOREIGN KEY (link_id) REFERENCES influencer_affiliate_link(link_id)
+  -- FOREIGN KEY (link_id) REFERENCES influencer_affiliate_link(link_id)
 );
 
 -- Payment table

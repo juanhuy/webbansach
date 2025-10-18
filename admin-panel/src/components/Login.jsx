@@ -12,6 +12,8 @@ const Login = ({ setToken }) => {
 
     const handleLogin = async () => {
         try {
+            console.log('backendUrl=', backendUrl) // debug
+        // ...existing code...
             const response = await axios.post(backendUrl + '/api/users/admin', { email, password })
             if (response.data.success) {
                 setToken(response.data.token)
