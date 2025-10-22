@@ -1,26 +1,46 @@
-// const express = require('express');
-// const { placeOrder, placeOrderStripe, placeOrderMomo, allOrders, userOrders, updateStatus, verifyStripe, verifyMomo, getOrderItems, testReadCookies, cancelOrder } = require('../controllers/order1Controller.js');
-// const adminAuth = require('../middlewares/adminAuth.js');
-// const authUser = require('../middlewares/customerAuth.js');
+// src/routes/orderRoutes.js
+const express = require('express');
+// Nếu bạn đã đổi tên controller, giữ nguyên line dưới:
+const {
+  placeOrder,
+  placeOrderStripe,
+  placeOrderMomo,
+  allOrders,
+  userOrders,
+  updateStatus,
+  verifyStripe,
+  verifyMomo,
+  getOrderItems,
+  cancelOrder,
+} = require('../controllers/order1Controller.js'); // hoặc ../controllers/orderController.js
 
-// const orderRouter = express.Router();
+const adminAuth = require('../middlewares/adminAuth.js');
+const authUser  = require('../middlewares/customerAuth.js');
 
-// // Admin Features
-// orderRouter.post('/list', adminAuth, allOrders);
-// orderRouter.post('/status', adminAuth, updateStatus);
+const router = express.Router();
 
-// // Payment Features
-// orderRouter.post('/place', authUser, placeOrder);
-// orderRouter.post('/stripe', authUser, placeOrderStripe);
-// orderRouter.post('/momo', authUser, placeOrderMomo);
+/* ========= PUBLIC (khách hàng) ========= */
+// Đặt hàng
+router.post('/place', authUser, placeOrder);
+// Cổng thanh toán
+router.post('/stripe', authUser, placeOrderStripe);
+router.post('/momo',   authUser, placeOrderMomo);
+// Xác minh thanh toán
+router.post('/verifyStripe', authUser, verifyStripe);
+router.post('/verifyMomo',   authUser, verifyMomo);
+// Hủy đơn
+router.post('/cancel-order', authUser, cancelOrder);
 
-// // User Feature 
-// orderRouter.post('/userorders', authUser, userOrders);
-// orderRouter.get('/items/:orderId', authUser, getOrderItems);
-// // Verify payment
-// orderRouter.post('/verifyStripe', authUser, verifyStripe);
-// orderRouter.post('/verifyMomo', authUser, verifyMomo);
-// // Trong file routes của bạn
-// orderRouter.post('/place', testReadCookies, authUser, placeOrder);
-// orderRouter.post('/cancel-order', authUser, cancelOrder);
-// module.exports = orderRouter; 
+// Xem đơn của chính user
+// (nên dùng GET, nhưng nếu FE của bạn đang POST thì giữ nguyên)
+router.get('/userorders',  authUser, userOrders);
+// Items của 1 order
+router.get('/items/:orderId(\\d+)', authUser, getOrderItems);
+
+/* ========= ADMIN (quản trị) ========= */
+// Danh sách đơn (nên GET; nếu bạn cần filter body thì có thể POST)
+router.get('/list', adminAuth, allOrders);
+// Cập nhật trạng thái đơn
+router.patch('/:orderId(\\d+)/status', adminAuth, updateStatus);
+
+module.exports = router;

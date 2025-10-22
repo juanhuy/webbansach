@@ -1,12 +1,16 @@
+// src/routes/customerRoutes.js
 const express = require('express');
 const {
-    listCustomers,
-    getCustomer,
-    updateCustomer,
-    changeCustomerStatus,
-    deleteCustomer
+  listCustomers,
+  getCustomer,
+  updateCustomer,
+  changeCustomerStatus,
+  deleteCustomer,
 } = require('../controllers/customerController');
-const adminAuth = require('../middlewares/adminAuth');
+
+
+const { adminAuth } = require('../middlewares/auth');
+
 const router = express.Router();
 
 router.get('/', adminAuth, listCustomers);

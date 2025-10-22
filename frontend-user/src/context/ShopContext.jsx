@@ -1,210 +1,251 @@
-import { createContext, useEffect, useState } from "react";
+// src/context/ShopContext.jsx
+import { createContext, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
-import axios from 'axios'
+import axios from "axios";
 
 export const ShopContext = createContext();
 
 const ShopContextProvider = (props) => {
-
-  const currency = '$';
+  // ===== Config =====
+  const currency = "$";
   const delivery_fee = 10;
-  const backendUrl = import.meta.env.VITE_BACKEND_URL
-  const [search, setSearch] = useState('');
+
+  // Ưu tiên env, fallback localhost:3000 (backend)
+  const backendUrl = useMemo(
+    () => (import.meta.env.VITE_BACKEND_URL?.replace(/\/+$/, "") || "http://localhost:3000"),
+    []
+  );
+
+  // ===== State =====
+  const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
-  const [cartItems, setCartItems] = useState({});
+  const [cartItems, setCartItems] = useState({ session_id: null, items: [], total_price: 0 });
   const [products, setProducts] = useState([]);
-  const [token, setToken] = useState(localStorage.getItem('token') || null);
+  const [token, setToken] = useState(localStorage.getItem("token") || null);
   const [bestSeller, setBestSeller] = useState([]);
   const navigate = useNavigate();
 
+  // ===== Helpers =====
+  const getAuthHeaders = (rawToken) => {
+    const tok = rawToken || localStorage.getItem("token") || "";
+    return {
+      token: tok, // tương thích middleware đọc 'token'
+      Authorization: tok ? `Bearer ${tok}` : undefined, // tương thích middleware đọc Bearer
+    };
+  };
 
+  const safeSetEmptyCart = () => setCartItems({ session_id: null, items: [], total_price: 0 });
+
+  // =============================
+  //            CART
+  // =============================
   const addToCart = async (itemId, size) => {
-    if (!size) {
-      toast.error('Select Product Size');
+    // Nếu sản phẩm có size, Product.jsx sẽ truyền size; nếu không có size, có thể truyền null
+    if (size === undefined) {
+      // Bảo thủ: bắt buộc truyền rõ ràng từ UI
+      toast.error("Select Product Size");
       return;
     }
 
     if (!token) {
-      toast.error('Please login to add items to cart');
-      navigate('/login');
+      // Không toast ồn ào; điều hướng login là đủ
+      navigate("/login");
       return;
     }
 
     try {
       const product = await fetchProductById(itemId);
-      const inventoryItem = product.inventory.find((inv) => inv.size === size);
-      if (!inventoryItem) {
-        toast.error('Size not available for this product');
+
+      // Nếu sản phẩm có inventory-theo-size, validate tồn kho theo size
+      if (Array.isArray(product?.inventory) && product.inventory.length) {
+        const inventoryItem = product.inventory.find((inv) => inv.size === size);
+        if (!inventoryItem) {
+          toast.error("Size not available for this product");
+          return;
+        }
+        const inventory_id = inventoryItem.inventory_id;
+        const quantity = 1;
+
+        const res = await axios.post(
+          `${backendUrl}/api/cart/add`,
+          { inventory_id, quantity },
+          { headers: getAuthHeaders(token) }
+        );
+
+        if (res.data?.success) {
+          toast.success("Product added to cart");
+          await getUserCart(token);
+        } else {
+          toast.error(res.data?.message || "Failed to add to cart");
+        }
         return;
       }
 
-      const inventory_id = inventoryItem.inventory_id;
-      const quantity = 1;
-      console.log('Data being sent to /api/cart/add:', { inventory_id, quantity, token });
-      const response = await axios.post(
-        `${backendUrl}/api/cart/add`,
-        { inventory_id, quantity: 1 }, // Không gửi user_id
-        { headers: { token } }
-      );
-
-      if (response.data.success) {
-        toast.success('Product added to cart');
-        await getUserCart(token);
-      } else {
-        toast.error(response.data.message);
-      }
+      // Nếu không có inventory theo size (hàng 1-size), backend của bạn có thể cần 1 inventory_id mặc định
+      toast.error("This product is not configured with inventory/size.");
     } catch (error) {
-      console.error('Error adding to cart:', error);
-      toast.error(error.message);
+      console.error("Error adding to cart:", error?.response?.data || error.message);
+      toast.error(error?.response?.data?.message || error.message);
     }
-  };
-
-  const getCartCount = () => {
-    let totalCount = 0;
-    if (cartItems.items && cartItems.items.length > 0) {
-      totalCount = cartItems.items.reduce((sum, item) => sum + item.quantity, 0);
-    }
-    return totalCount;
   };
 
   const updateQuantity = async (cart_item_id, quantity, quantityinventory) => {
     if (quantity > quantityinventory) {
-      toast.error('Out of Stock');
+      toast.error("Out of Stock");
       return;
     }
 
     if (!token) {
-      toast.error('Please login to update cart');
-      navigate('/login');
+      navigate("/login");
       return;
     }
-    console.log('Calling update with cart_item_id:', cart_item_id, 'quantity:', quantity);
-    console.log('Backend URL:', `${backendUrl}/api/cart/update`);
-    console.log('Token:', token);
+
     try {
-      const response = await axios.put(
+      const res = await axios.put(
         `${backendUrl}/api/cart/update`,
         { cart_item_id, quantity },
-        { headers: { token } }
+        { headers: getAuthHeaders(token) }
       );
 
-      if (response.data.success) {
+      if (res.data?.success) {
         await getUserCart(token);
       } else {
-        toast.error(response.data.message);
+        toast.error(res.data?.message || "Failed to update cart");
       }
     } catch (error) {
-      console.error('Error updating cart item:', error);
-      toast.error(error.message);
+      console.error("Error updating cart item:", error?.response?.data || error.message);
+      toast.error(error?.response?.data?.message || error.message);
     }
+  };
+
+  const removeFromCart = async (cart_item_id) => {
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    try {
+      const res = await axios.delete(`${backendUrl}/api/cart/${cart_item_id}`, {
+        headers: getAuthHeaders(token),
+      });
+
+      if (res.data?.success) {
+        toast.success("Product removed from cart");
+        await getUserCart(token);
+      } else {
+        toast.error(res.data?.message || "Failed to remove from cart");
+      }
+    } catch (error) {
+      console.error("Error removing cart item:", error?.response?.data || error.message);
+      toast.error(error?.response?.data?.message || error.message);
+    }
+  };
+
+  const getCartCount = () => {
+    if (!cartItems?.items?.length) return 0;
+    return cartItems.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
   };
 
   const getCartAmount = () => {
-    let totalAmount = 0;
-    if (cartItems.items && cartItems.items.length > 0) {
-      totalAmount = cartItems.items.reduce((sum, item) => sum + item.item_total, 0);
-    }
-    return totalAmount;
+    if (!cartItems?.items?.length) return 0;
+    return cartItems.items.reduce((sum, item) => sum + Number(item.item_total || 0), 0);
   };
-  const removeFromCart = async (cart_item_id) => {
-    if (!token) {
-      toast.error('Please login to remove items from cart');
-      navigate('/login');
+
+  const getUserCart = async (rawToken) => {
+    const tok = rawToken || localStorage.getItem("token");
+    if (!tok) {
+      // Không gọi backend khi chưa có token để tránh request thừa
+      safeSetEmptyCart();
       return;
     }
 
     try {
-      const response = await axios.delete(`${backendUrl}/api/cart/${cart_item_id}`, {
-        headers: { token },
+      const res = await axios.get(`${backendUrl}/api/cart`, {
+        headers: getAuthHeaders(tok),
       });
 
-      if (response.data.success) {
-        toast.success('Product removed from cart');
-        await getUserCart(token);
+      if (res.data?.success) {
+        setCartItems(res.data.cart || { session_id: null, items: [], total_price: 0 });
       } else {
-        toast.error(response.data.message);
+        console.debug("Cart API non-success:", res.data);
+        safeSetEmptyCart();
       }
     } catch (error) {
-      console.error('Error removing cart item:', error);
-      toast.error(error.message);
+      const status = error?.response?.status;
+      if (status === 401 || status === 403) {
+        // token sai/hết hạn → xoá token, giỏ rỗng, im lặng
+        localStorage.removeItem("token");
+        setToken(null);
+        safeSetEmptyCart();
+        console.debug("Cart unauthorized → cleared token, empty cart.");
+        return;
+      }
+      console.error("Cart fetch error:", error?.response?.data || error.message);
+      safeSetEmptyCart();
     }
   };
+
+  // =============================
+  //           PRODUCTS
+  // =============================
   const getProductsData = async () => {
     try {
-
-      const response = await axios.get(backendUrl + '/api/product/listAll')
-      if (response.data.success) {
-        setProducts(response.data.products)
+      // canonical: GET /api/products (đã có router alias /list nếu cần)
+      const response = await axios.get(`${backendUrl}/api/products`);
+      if (response.data?.success) {
+        setProducts(response.data.products || []);
       } else {
-        toast.error(response.data.message)
+        toast.error(response.data?.message || "Failed to load products");
       }
-
     } catch (error) {
-      console.log(error)
-      toast.error(error.message)
+      console.error(error?.response?.data || error.message);
+      toast.error(error?.response?.data?.message || error.message);
     }
-  }
+  };
+
   const getBestSeller = async () => {
     try {
-      const response = await axios.get(backendUrl + '/api/product/best-sellers');
-      console.log(response)
-      if (response.data.success) {
-        setBestSeller(response.data.products); // Lưu vào latestCollection thay vì products
+      // canonical: GET /api/products/best-sellers
+      const response = await axios.get(`${backendUrl}/api/products/best-sellers`);
+      if (response.data?.success) {
+        setBestSeller(response.data.products || []);
       } else {
-        toast.error(response.data.message);
+        toast.error(response.data?.message || "Failed to load best sellers");
       }
     } catch (error) {
-      console.log(error);
-      toast.error(error.message);
+      console.error(error?.response?.data || error.message);
+      toast.error(error?.response?.data?.message || error.message);
     }
   };
-  const getUserCart = async (token) => {
-    try {
-      const response = await axios.get(`${backendUrl}/api/cart`, {
-        // user_id sẽ được lấy từ token ở backend
-        headers: { token },
-      });
 
-      if (response.data.success) {
-        setCartItems(response.data.cart);
-      } else {
-        toast.error(response.data.message);
-      }
-    } catch (error) {
-      console.error('Error fetching cart:', error);
-      toast.error(error.message);
-      setCartItems({ session_id: null, items: [], total_price: 0 });
-    }
-  };
   const fetchProducts = async ({ page, limit, category, subCategory, search }) => {
     try {
-      // Ánh xạ category từ tên sang category_id
+      // ánh xạ label -> id (nếu backend dùng id)
       let category_id;
       if (category && category.length > 0) {
         const categoryIds = [];
-        if (category.includes('Men')) categoryIds.push(1);
-        if (category.includes('Women')) categoryIds.push(2);
-        if (category.includes('Kids')) categoryIds.push(3);
-        if (categoryIds.length > 0) {
-          category_id = categoryIds.join(','); // Chuyển mảng thành chuỗi: "2,3"
-        }
+        if (category.includes("Men")) categoryIds.push(1);
+        if (category.includes("Women")) categoryIds.push(2);
+        if (category.includes("Kids")) categoryIds.push(3);
+        if (categoryIds.length > 0) category_id = categoryIds.join(",");
       }
 
-      // Chuẩn bị tham số subCategory
-      const subCategoryParam = subCategory ? subCategory.join(',') : undefined;
+      const subCategoryParam = subCategory ? subCategory.join(",") : undefined;
 
-      // Gọi API filterProducts
-      const response = await fetch(
-        `${backendUrl}/api/product/filterProducts?page=${page}&limit=${limit}${category_id ? `&category_id=${category_id}` : ''
-        }${subCategoryParam ? `&subCategory=${subCategoryParam}` : ''}${search ? `&search=${encodeURIComponent(search)}` : ''
-        }`
-      );
+      // giữ alias filterProducts để tương thích (router đã có /filter & /filterProducts)
+      const url = new URL(`${backendUrl}/api/products/filterProducts`);
+      if (page) url.searchParams.set("page", page);
+      if (limit) url.searchParams.set("limit", limit);
+      if (category_id) url.searchParams.set("category_id", category_id);
+      if (subCategoryParam) url.searchParams.set("subCategory", subCategoryParam);
+      if (search) url.searchParams.set("search", search);
 
-      const data = await response.json();
+      const res = await fetch(url.toString());
+      const data = await res.json();
 
-      if (!data.success) {
-        throw new Error(data.message || 'Failed to fetch products');
+      if (!data?.success) {
+        throw new Error(data?.message || "Failed to fetch products");
       }
 
       return {
@@ -212,75 +253,125 @@ const ShopContextProvider = (props) => {
         pagination: data.pagination,
       };
     } catch (error) {
-      console.error('Error in fetchProducts:', error);
+      console.error("Error in fetchProducts:", error);
       throw error;
     }
   };
+
   const fetchProductById = async (productId) => {
     try {
-      const response = await fetch(`${backendUrl}/api/product/details/${productId}`);
-      const data = await response.json();
+      // giữ alias /details/:id để tương thích (router đã có /:id và /details/:id)
+      const res = await fetch(`${backendUrl}/api/products/${productId}`);
+      const data = await res.json();
 
-      if (!data.success) {
-        throw new Error(data.message || 'Failed to fetch product');
+      if (!data?.success) {
+        throw new Error(data?.message || "Failed to fetch product");
       }
 
-      const product = data.product;
+      const product = data.product || {};
+
+      // images có thể là mảng string hoặc object {url}
+      const images = Array.isArray(product.images)
+        ? product.images
+            .map((img) => (typeof img === "string" ? img : img?.url))
+            .filter(Boolean)
+        : [];
+
+      const inv = Array.isArray(product.inventory)
+        ? product.inventory
+        : Array.isArray(product.variants)
+        ? product.variants
+        : [];
 
       return {
-        id: product.id,
-        name: product.name,
-        description: product.description,
-        inventory: product.inventory.map((item) => ({
-          inventory_id: item.id,
+        id: product.id ?? product.product_id,
+        name: product.name ?? product.title ?? "",
+        description: product.description ?? product.desc ?? "",
+        inventory: inv.map((item) => ({
+          inventory_id: item.id ?? item.inventory_id,
           size: item.size,
           price: item.price,
           quantity: item.quantity,
-          available: item.available,
-        })), // Trả về toàn bộ thông tin inventory
-        image: product.images.map((img) => img.url), // Chuyển đổi mảng images thành mảng URL
-        sizes: product.inventory.map((item) => item.size),// Lấy danh sách kích cỡ từ inventory
-        category: product.category.name,
-        subCategory: product.subCategory?.name || '',
-        out_of_stock: product.out_of_stock,
-        reviews_count: product.reviews_count,
-        small_image: product.small_image,
+          available: item.available ?? (Number(item.quantity) > 0),
+        })),
+        image: images,
+        sizes: inv.map((item) => item.size).filter(Boolean),
+        category: product.category?.name ?? product.category ?? product.category_id ?? null,
+        subCategory: product.subCategory?.name ?? product.sub_category ?? product.sub_category_id ?? "",
+        out_of_stock: !!(product.out_of_stock ?? product.is_out_of_stock),
+        reviews_count: product.reviews_count ?? 0,
+        small_image: product.small_image ?? product.thumbnail,
+        price: product.price ?? null,
       };
     } catch (error) {
-      console.error('Error in fetchProductById:', error);
+      console.error("Error in fetchProductById:", error);
       throw error;
     }
   };
+
+  // =============================
+  //           EFFECTS
+  // =============================
   useEffect(() => {
-    getProductsData()
-    getBestSeller();;
-  }, [])
+    getProductsData();
+    getBestSeller();
+  }, []);
 
   useEffect(() => {
-    if (!token && localStorage.getItem('token')) {
-      setToken(localStorage.getItem('token'))
-      getUserCart(localStorage.getItem('token'))
+    const saved = localStorage.getItem("token");
+    if (!token && saved) {
+      setToken(saved);
+      getUserCart(saved);
+    } else if (token) {
+      getUserCart(token);
+    } else {
+      // không có token -> cart rỗng, không gọi API để tránh lỗi/401
+      safeSetEmptyCart();
     }
-    if (token) {
-      getUserCart(token)
-    }
-  }, [token])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
+  // ===== Context value =====
   const value = {
-    products, currency, delivery_fee,
-    search, setSearch, showSearch, setShowSearch,
-    cartItems, addToCart, setCartItems,
-    getCartCount, updateQuantity,
-    getCartAmount, navigate, backendUrl,
-    setToken, token, bestSeller, fetchProducts, fetchProductById, removeFromCart
-  }
+    // data
+    products,
+    bestSeller,
+    cartItems,
 
-  return (
-    <ShopContext.Provider value={value}>
-      {props.children}
-    </ShopContext.Provider>
-  )
+    // config
+    currency,
+    delivery_fee,
+    backendUrl,
 
-}
+    // search ui state
+    search,
+    setSearch,
+    showSearch,
+    setShowSearch,
+
+    // cart ops
+    addToCart,
+    updateQuantity,
+    removeFromCart,
+    getCartCount,
+    getCartAmount,
+
+    // auth token
+    token,
+    setToken,
+
+    // navigation
+    navigate,
+
+    // product ops
+    fetchProducts,
+    fetchProductById,
+
+    // manual set (nếu cần)
+    setCartItems,
+  };
+
+  return <ShopContext.Provider value={value}>{props.children}</ShopContext.Provider>;
+};
 
 export default ShopContextProvider;

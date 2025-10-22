@@ -1,183 +1,89 @@
+// services/dashboardService.js
 import axios from 'axios';
-import { backendUrl } from '../App';
+
+// Lấy URL từ env của Vite (tạo .env nếu chưa có)
+const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+
+// Axios instance + tự gắn Authorization
+const api = axios.create({
+  baseURL: backendUrl,
+  timeout: 15000,
+});
+
+api.interceptors.request.use((config) => {
+  const t = localStorage.getItem('token');
+  if (t) config.headers.Authorization = `Bearer ${t}`;
+  return config;
+});
 
 const dashboardService = {
-    /**
-     * Get main dashboard statistics
-     * @param {string} startDate - Start date in ISO format
-     * @param {string} endDate - End date in ISO format
-     * @returns {Promise} Promise with dashboard stats
-     */
-    getDashboardStats: async (startDate, endDate) => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/dashboard/stats`, {
-                params: {
-                    start_date: startDate,
-                    end_date: endDate
-                },
-                headers: { token: localStorage.getItem('token') }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
+  // luôn return res.data
+  getDashboardStats: async (startDate, endDate) => {
+    const res = await api.get('/api/dashboard/stats', {
+      params: { start_date: startDate, end_date: endDate },
+    });
+    return res.data;
+  },
 
-    /**
-     * Get revenue data for chart
-     * @param {string} startDate - Start date in ISO format
-     * @param {string} endDate - End date in ISO format
-     * @returns {Promise} Promise with revenue data
-     */
-    getRevenueData: async (startDate, endDate) => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/dashboard/revenue`, {
-                params: {
-                    start_date: startDate,
-                    end_date: endDate
-                },
-                headers: { token: localStorage.getItem('token') }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
+  getRevenueData: async (startDate, endDate) => {
+    const res = await api.get('/api/dashboard/revenue', {
+      params: { start_date: startDate, end_date: endDate },
+    });
+    return res.data;
+  },
 
-    /**
-     * Get top performing products
-     * @param {string} startDate - Start date in ISO format
-     * @param {string} endDate - End date in ISO format
-     * @returns {Promise} Promise with top products data
-     */
-    getTopProducts: async (startDate, endDate) => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/dashboard/top-products`, {
-                params: {
-                    start_date: startDate,
-                    end_date: endDate
-                },
-                headers: { token: localStorage.getItem('token') }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
+  getTopProducts: async (startDate, endDate) => {
+    const res = await api.get('/api/dashboard/top-products', {
+      params: { start_date: startDate, end_date: endDate },
+    });
+    return res.data;
+  },
 
-    /**
-     * Get KOL performance data
-     * @param {string} startDate - Start date in ISO format
-     * @param {string} endDate - End date in ISO format
-     * @returns {Promise} Promise with KOL performance data
-     */
-    getKOLPerformance: async (startDate, endDate, sortBy = 'commission') => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/dashboard/kol-performance`, {
-                params: {
-                    start_date: startDate,
-                    end_date: endDate,
-                    sort_by: sortBy
-                },
-                headers: { token: localStorage.getItem('token') }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
-    /**
-     * Get customer statistics
-     * @param {string} startDate - Start date in ISO format
-     * @param {string} endDate - End date in ISO format
-     * @returns {Promise} Promise with customer statistics
-     */
-    getCustomerStats: async (startDate, endDate) => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/dashboard/customer-stats`, {
-                params: {
-                    start_date: startDate,
-                    end_date: endDate
-                },
-                headers: { token: localStorage.getItem('token') }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
+  getKOLPerformance: async (startDate, endDate, sortBy = 'commission') => {
+    const res = await api.get('/api/dashboard/kol-performance', {
+      params: { start_date: startDate, end_date: endDate, sort_by: sortBy },
+    });
+    return res.data;
+  },
 
-    /**
-     * Export dashboard data (optional implementation)
-     * @param {string} startDate - Start date in ISO format
-     * @param {string} endDate - End date in ISO format
-     * @param {string} format - Export format (e.g., 'csv', 'xlsx')
-     * @returns {Promise} Promise with export URL or blob
-     */
-    exportData: async (startDate, endDate, format = 'csv') => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/dashboard/export`, {
-                params: {
-                    start_date: startDate,
-                    end_date: endDate,
-                    format
-                },
-                headers: {
-                    token: localStorage.getItem('token'),
-                    'Accept': 'application/octet-stream'
-                },
-                responseType: 'blob'
-            });
+  getCustomerStats: async (startDate, endDate) => {
+    const res = await api.get('/api/dashboard/customer-stats', {
+      params: { start_date: startDate, end_date: endDate },
+    });
+    return res.data;
+  },
 
-            // Create download link
-            const url = window.URL.createObjectURL(new Blob([response.data]));
-            const link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', `dashboard-export-${startDate}-${endDate}.${format}`);
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.URL.revokeObjectURL(url);
+  exportData: async (startDate, endDate, format = 'csv') => {
+    const res = await api.get('/api/dashboard/export', {
+      params: { start_date: startDate, end_date: endDate, format },
+      responseType: 'blob',
+      headers: { Accept: 'application/octet-stream' },
+    });
 
-            return true;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
+    const url = window.URL.createObjectURL(new Blob([res.data]));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `dashboard-export-${startDate}-${endDate}.${format}`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
 
-    /**
-     * Refresh dashboard data
-     * @param {string} startDate - Start date in ISO format
-     * @param {string} endDate - End date in ISO format
-     * @returns {Promise} Promise with all dashboard data
-     */
-    refreshDashboard: async (startDate, endDate) => {
-        try {
-            const [
-                statsResponse,
-                revenueResponse,
-                productsResponse,
-                kolResponse,
-                customerResponse
-            ] = await Promise.all([
-                dashboardService.getDashboardStats(startDate, endDate),
-                dashboardService.getRevenueData(startDate, endDate),
-                dashboardService.getTopProducts(startDate, endDate),
-                dashboardService.getKOLPerformance(startDate, endDate),
-                dashboardService.getCustomerStats(startDate, endDate)
-            ]);
+    return true;
+  },
 
-            return {
-                stats: statsResponse.data,
-                revenue: revenueResponse.data,
-                products: productsResponse.data,
-                kol: kolResponse.data,
-                customers: customerResponse.data
-            };
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    }
+  // ⚠️ Không .data lần nữa vì các hàm trên đã trả res.data
+  refreshDashboard: async (startDate, endDate) => {
+    const [stats, revenue, products, kol, customers] = await Promise.all([
+      dashboardService.getDashboardStats(startDate, endDate),
+      dashboardService.getRevenueData(startDate, endDate),
+      dashboardService.getTopProducts(startDate, endDate),
+      dashboardService.getKOLPerformance(startDate, endDate),
+      dashboardService.getCustomerStats(startDate, endDate),
+    ]);
+
+    return { stats, revenue, products, kol, customers };
+  },
 };
 
 export default dashboardService;

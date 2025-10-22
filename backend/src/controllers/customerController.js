@@ -1,418 +1,366 @@
+// src/controllers/customerController.js
 const db = require('../models/mysql');
 const logger = require('../utils/logger');
 const { Op } = require('sequelize');
 
+// helper: parse số an toàn
+const toInt = (v, def) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : def;
+};
+
+// ===== GET /api/customers =====
 exports.listCustomers = async (req, res) => {
-    try {
-        const { page = 1, limit = 10, search = '', status, start_date, end_date, sort_by = 'creation_at', sort_order = 'DESC' } = req.query;
+  try {
+    const page = toInt(req.query.page, 1);
+    const limit = toInt(req.query.limit, 10);
+    const search = (req.query.search || '').trim();
+    const { status, start_date, end_date } = req.query;
+    const sort_by = (req.query.sort_by || 'creation_at').trim();
+    const sort_order =
+      (req.query.sort_order || 'DESC').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
-        // Build filter conditions
-        const whereConditions = {};
-        const Op = db.Sequelize.Op;
-
-        // Search in username, first_name, last_name, email or phone
-        if (search) {
-            whereConditions[Op.or] = [
-                { username: { [Op.like]: `%${search}%` } },
-                { first_name: { [Op.like]: `%${search}%` } },
-                { last_name: { [Op.like]: `%${search}%` } },
-                { email: { [Op.like]: `%${search}%` } },
-                { phone_num: { [Op.like]: `%${search}%` } }
-            ];
-        }
-
-        // Filter by status
-        if (status && status !== 'all') {
-            whereConditions.status = status;
-        }
-
-        // Filter by creation date range
-        if (start_date || end_date) {
-            whereConditions.creation_at = {};
-
-            if (start_date) {
-                whereConditions.creation_at[Op.gte] = new Date(start_date);
-            }
-
-            if (end_date) {
-                // Set end date to the end of the day
-                const endDateTime = new Date(end_date);
-                endDateTime.setHours(23, 59, 59, 999);
-                whereConditions.creation_at[Op.lte] = endDateTime;
-            }
-        }
-
-        // Calculate pagination
-        const offset = (page - 1) * limit;
-
-        // Validate sort parameters
-        const validSortFields = ['username', 'email', 'status', 'creation_at', 'modified_at'];
-        const sortField = validSortFields.includes(sort_by) ? sort_by : 'creation_at';
-        const sortDirection = sort_order.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
-
-        // Find customers with Sequelize
-        const { count, rows: customers } = await db.users.findAndCountAll({
-            include: [
-                {
-                    model: db.user_role,
-                    as: 'user_roles',
-                    include: [
-                        {
-                            model: db.roles,
-                            as: 'role',
-                            where: { role_name: 'customer' }
-                        }
-                    ]
-                }
-            ],
-            where: whereConditions,
-            order: [[sortField, sortDirection]],
-            limit: parseInt(limit, 10),
-            offset: offset,
-            distinct: true
-        });
-
-        // Return customers with pagination info
-        res.status(200).json({
-            success: true,
-            customers: customers.map(customer => ({
-                user_id: customer.user_id,
-                username: customer.username,
-                first_name: customer.first_name,
-                last_name: customer.last_name,
-                email: customer.email,
-                phone_num: customer.phone_num,
-                status: customer.status,
-                status_reason: customer.status_reason,
-                creation_at: customer.creation_at,
-                modified_at: customer.modified_at
-            })),
-            pagination: {
-                total: count,
-                page: parseInt(page, 10),
-                limit: parseInt(limit, 10),
-                pages: Math.ceil(count / limit)
-            }
-        });
-    } catch (error) {
-        logger.error(`Error listing customers: ${error.message}`, { stack: error.stack });
-        res.status(500).json({
-            success: false,
-            message: 'Failed to fetch customers',
-            error: error.message
-        });
+    // Điều kiện where
+    const whereConditions = {};
+    if (search) {
+      const esc = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
+      const term = esc(search);
+      whereConditions[Op.or] = [
+        { username: { [Op.like]: `%${term}%` } },
+        { first_name: { [Op.like]: `%${term}%` } },
+        { last_name: { [Op.like]: `%${term}%` } },
+        { email: { [Op.like]: `%${term}%` } },
+        { phone_num: { [Op.like]: `%${term}%` } },
+      ];
     }
-};
-/**
- * Lấy thông tin chi tiết của khách hàng
- */
-exports.getCustomer = async (req, res) => {
-    try {
-        const { id } = req.params;
+    if (status && status !== 'all') whereConditions.status = status;
 
-        if (!id) {
-            return res.status(400).json({
-                success: false,
-                message: "Customer ID is required"
-            });
-        }
-
-        // Find customer with all related information
-        const customer = await db.users.findByPk(id, {
-            attributes: [
-                'user_id', 'username', 'first_name', 'last_name',
-                'email', 'phone_num', 'status', 'status_reason',
-                'creation_at', 'modified_at'
-            ],
-            include: [
-                {
-                    model: db.user_role,
-                    as: 'user_roles',
-                    include: [
-                        {
-                            model: db.roles,
-                            as: 'role',
-                            attributes: ['role_id', 'role_name', 'description']
-                        }
-                    ]
-                },
-                {
-                    model: db.user_address,
-                    as: 'user_addresses',
-                    attributes: [
-                        'address_id', 'recipient_name', 'phone_num',
-                        'address', 'city', 'country', 'is_default',
-                        'creation_at', 'modified_at'
-                    ]
-                },
-                {
-                    model: db.order,
-                    as: 'orders',
-                    attributes: ['order_id', 'total', 'status', 'creation_at', 'modified_at'],
-                    order: [['creation_at', 'DESC']],
-                    limit: 10
-                }
-            ]
-        });
-
-        // Check if customer exists
-        if (!customer) {
-            return res.status(404).json({
-                success: false,
-                message: "Customer not found"
-            });
-        }
-
-        // Format the response
-        const formattedCustomer = {
-            user_id: customer.user_id,
-            username: customer.username,
-            first_name: customer.first_name,
-            last_name: customer.last_name,
-            email: customer.email,
-            phone_num: customer.phone_num,
-            status: customer.status,
-            status_reason: customer.status_reason,
-            creation_at: customer.creation_at,
-            modified_at: customer.modified_at,
-            roles: customer.user_roles.map(ur => ({
-                role_id: ur.role.role_id,
-                role_name: ur.role.role_name,
-                description: ur.role.description
-            })),
-            addresses: customer.user_addresses,
-            orders: customer.orders
-        };
-
-        res.status(200).json({
-            success: true,
-            customer: formattedCustomer
-        });
-    } catch (error) {
-        logger.error(`Error getting customer: ${error.message}`, { stack: error.stack });
-        res.status(500).json({
-            success: false,
-            message: 'Failed to fetch customer details',
-            error: error.message
-        });
+    if (start_date || end_date) {
+      const start = start_date ? new Date(`${start_date}T00:00:00`) : null;
+      const end = end_date ? new Date(`${end_date}T23:59:59.999`) : null;
+      whereConditions.creation_at = {};
+      if (start) whereConditions.creation_at[Op.gte] = start;
+      if (end) whereConditions.creation_at[Op.lte] = end;
     }
-};
-/**
- * Cập nhật thông tin khách hàng
- */
-exports.updateCustomer = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const {
-            first_name,
-            last_name,
-            email,
-            phone_num,
-            status,
-            status_reason
-        } = req.body;
 
-        if (!id) {
-            return res.status(400).json({
-                success: false,
-                message: "Customer ID is required"
-            });
-        }
+    // Sort an toàn
+    const validSortFields = ['username', 'email', 'status', 'creation_at', 'modified_at'];
+    const sortField = validSortFields.includes(sort_by) ? sort_by : 'creation_at';
 
-        // Find the customer
-        const customer = await db.users.findByPk(id);
+    const offset = (page - 1) * limit;
+    const userTable = db.users.getTableName();
+    const order = [[db.sequelize.col(`${userTable}.${sortField}`), sort_order]];
 
-        if (!customer) {
-            return res.status(404).json({
-                success: false,
-                message: "Customer not found"
-            });
-        }
-
-        // Validate email if provided
-        if (email && email !== customer.email) {
-            const existingEmail = await db.users.findOne({
-                where: {
-                    email,
-                    user_id: { [Op.ne]: id }
-                }
-            });
-
-            if (existingEmail) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Email already in use by another account"
-                });
-            }
-        }
-
-        // Validate status and reason
-        if (status && status !== 'active' && !status_reason) {
-            return res.status(400).json({
-                success: false,
-                message: "Status reason is required when status is not active"
-            });
-        }
-
-        // Update customer data
-        const updateData = {};
-
-        if (first_name !== undefined) updateData.first_name = first_name;
-        if (last_name !== undefined) updateData.last_name = last_name;
-        if (email !== undefined) updateData.email = email;
-        if (phone_num !== undefined) updateData.phone_num = phone_num;
-        if (status !== undefined) updateData.status = status;
-        if (status_reason !== undefined) updateData.status_reason = status_reason;
-
-        updateData.modified_at = new Date();
-
-        // Update the customer record
-        await db.users.update(updateData, {
-            where: { user_id: id }
-        });
-
-        // Get updated customer data
-        const updatedCustomer = await db.users.findByPk(id, {
-            attributes: { exclude: ['password_hash'] }
-        });
-
-        res.status(200).json({
-            success: true,
-            customer: updatedCustomer
-        });
-    } catch (error) {
-        logger.error(`Error updating customer: ${error.message}`, { stack: error.stack });
-        res.status(500).json({
-            success: false,
-            message: 'Failed to update customer',
-            error: error.message
-        });
-    }
-};
-
-/**
- * Thay đổi trạng thái tài khoản khách hàng
- */
-exports.changeCustomerStatus = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { status, reason } = req.body;
-
-        if (!id) {
-            return res.status(400).json({
-                success: false,
-                message: "Customer ID is required"
-            });
-        }
-
-        if (!status || !['active', 'suspended', 'banned'].includes(status)) {
-            return res.status(400).json({
-                success: false,
-                message: "Valid status is required (active, suspended, or banned)"
-            });
-        }
-
-        // Require reason for suspending or banning
-        if (status !== 'active' && !reason) {
-            return res.status(400).json({
-                success: false,
-                message: "Reason is required when suspending or banning a customer"
-            });
-        }
-
-        // Check if customer exists and update status
-        const [affectedCount] = await db.users.update(
+    // JOIN phẳng theo đúng thứ tự nhờ subQuery:false
+    const { count, rows } = await db.users.findAndCountAll({
+      where: whereConditions,
+      attributes: [
+        'user_id',
+        'username',
+        'first_name',
+        'last_name',
+        'email',
+        'phone_num',
+        'status',
+        'status_reason',
+        'creation_at',
+        'modified_at',
+      ],
+      include: [
+        {
+          model: db.user_role,
+          as: 'user_roles',
+          required: true,
+          attributes: [], // ẩn cột bảng trung gian
+          include: [
             {
-                status: status,
-                status_reason: status === 'active' ? null : reason,
-                modified_at: new Date()
+              model: db.roles,
+              as: 'role',
+              required: true,
+              attributes: [], // chỉ dùng để lọc
+              where: { role_name: 'customer' },
             },
-            {
-                where: { user_id: id }
-            }
-        );
+          ],
+        },
+      ],
+      subQuery: false, // ⭐ fix lỗi Unknown column do subquery sắp xếp JOIN sai
+      order,
+      limit,
+      offset,
+      distinct: true,
+    });
 
-        if (affectedCount === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "Customer not found"
-            });
-        }
+    const customers = rows.map((u) => ({
+      user_id: u.user_id,
+      username: u.username,
+      first_name: u.first_name,
+      last_name: u.last_name,
+      email: u.email,
+      phone_num: u.phone_num,
+      status: u.status,
+      status_reason: u.status_reason,
+      creation_at: u.creation_at,
+      modified_at: u.modified_at,
+    }));
 
-        res.status(200).json({
-            success: true,
-            message: `Customer status changed to ${status} successfully`
-        });
-    } catch (error) {
-        logger.error(`Error changing customer status: ${error.message}`, { stack: error.stack });
-        res.status(500).json({
-            success: false,
-            message: 'Failed to change customer status',
-            error: error.message
-        });
-    }
+    return res.status(200).json({
+      success: true,
+      customers,
+      pagination: {
+        total: count,
+        page,
+        limit,
+        pages: Math.max(1, Math.ceil(count / limit)),
+      },
+    });
+  } catch (error) {
+    logger.error(`Error listing customers: ${error.message}`, { stack: error.stack });
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch customers',
+      error: error.message,
+    });
+  }
 };
 
-/**
- * Delete customer account
- */
-exports.deleteCustomer = async (req, res) => {
-    try {
-        const { id } = req.params;
-
-        if (!id) {
-            return res.status(400).json({
-                success: false,
-                message: "Customer ID is required"
-            });
-        }
-
-        // Use transaction for delete operations
-        await db.sequelize.transaction(async (t) => {
-            // Find the customer first to ensure they exist
-            const customer = await db.users.findByPk(id, { transaction: t });
-
-            if (!customer) {
-                throw new Error('Customer not found');
-            }
-
-            // Delete associated user roles
-            await db.user_role.destroy({
-                where: { user_id: id },
-                transaction: t
-            });
-
-            // Delete associated user addresses
-            await db.user_address.destroy({
-                where: { user_id: id },
-                transaction: t
-            });
-
-            // Optionally, you might want to handle related orders or other data
-            // depending on your business logic
-
-            // Delete the user
-            await customer.destroy({ transaction: t });
-        });
-
-        res.status(200).json({
-            success: true,
-            message: "Customer account deleted successfully"
-        });
-    } catch (error) {
-        // Check if the error is from our custom throw
-        if (error.message === 'Customer not found') {
-            return res.status(404).json({
-                success: false,
-                message: "Customer not found"
-            });
-        }
-
-        logger.error(`Error deleting customer: ${error.message}`, { stack: error.stack });
-        res.status(500).json({
-            success: false,
-            message: 'Failed to delete customer account',
-            error: error.message
-        });
+// ===== GET /api/customers/:id =====
+exports.getCustomer = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = Number(id);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ success: false, message: 'Customer ID is required' });
     }
+
+    const customer = await db.users.findByPk(userId, {
+      attributes: [
+        'user_id',
+        'username',
+        'first_name',
+        'last_name',
+        'email',
+        'phone_num',
+        'status',
+        'status_reason',
+        'creation_at',
+        'modified_at',
+      ],
+      include: [
+        {
+          model: db.user_role,
+          as: 'user_roles',
+          include: [
+            {
+              model: db.roles,
+              as: 'role',
+              attributes: ['role_id', 'role_name', 'description'],
+            },
+          ],
+        },
+        {
+          model: db.user_address,
+          as: 'user_addresses',
+          attributes: [
+            'address_id',
+            'recipient_name',
+            'phone_num',
+            'address',
+            'city',
+            'country',
+            'is_default',
+            'creation_at',
+            'modified_at',
+          ],
+        },
+        {
+          model: db.order,
+          as: 'orders',
+          attributes: ['order_id', 'total', 'status', 'creation_at', 'modified_at'],
+          separate: true,
+          limit: 10,
+          order: [['creation_at', 'DESC']],
+        },
+      ],
+    });
+
+    if (!customer) {
+      return res.status(404).json({ success: false, message: 'Customer not found' });
+    }
+
+    const formatted = {
+      user_id: customer.user_id,
+      username: customer.username,
+      first_name: customer.first_name,
+      last_name: customer.last_name,
+      email: customer.email,
+      phone_num: customer.phone_num,
+      status: customer.status,
+      status_reason: customer.status_reason,
+      creation_at: customer.creation_at,
+      modified_at: customer.modified_at,
+      roles: (customer.user_roles || []).map((ur) => ({
+        role_id: ur.role?.role_id,
+        role_name: ur.role?.role_name,
+        description: ur.role?.description,
+      })),
+      addresses: customer.user_addresses || [],
+      orders: customer.orders || [],
+    };
+
+    return res.status(200).json({ success: true, customer: formatted });
+  } catch (error) {
+    logger.error(`Error getting customer: ${error.message}`, { stack: error.stack });
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch customer details',
+      error: error.message,
+    });
+  }
+};
+
+// ===== PUT /api/customers/:id =====
+exports.updateCustomer = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = Number(id);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ success: false, message: 'Customer ID is required' });
+    }
+
+    const { first_name, last_name, email, phone_num, status, status_reason } = req.body;
+
+    const customer = await db.users.findByPk(userId);
+    if (!customer) {
+      return res.status(404).json({ success: false, message: 'Customer not found' });
+    }
+
+    // Email unique
+    if (email && email !== customer.email) {
+      const existingEmail = await db.users.findOne({
+        where: { email, user_id: { [Op.ne]: userId } },
+      });
+      if (existingEmail) {
+        return res
+          .status(400)
+          .json({ success: false, message: 'Email already in use by another account' });
+      }
+    }
+
+    // Status & reason
+    if (status && status !== 'active' && !status_reason) {
+      return res.status(400).json({
+        success: false,
+        message: 'Status reason is required when status is not active',
+      });
+    }
+
+    const updateData = {};
+    if (first_name !== undefined) updateData.first_name = first_name;
+    if (last_name !== undefined) updateData.last_name = last_name;
+    if (email !== undefined) updateData.email = email;
+    if (phone_num !== undefined) updateData.phone_num = phone_num;
+    if (status !== undefined) updateData.status = status;
+    if (status_reason !== undefined) updateData.status_reason = status_reason;
+    updateData.modified_at = new Date();
+
+    await db.users.update(updateData, { where: { user_id: userId } });
+
+    const updated = await db.users.findByPk(userId, { attributes: { exclude: ['password_hash'] } });
+    return res.status(200).json({ success: true, customer: updated });
+  } catch (error) {
+    logger.error(`Error updating customer: ${error.message}`, { stack: error.stack });
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to update customer',
+      error: error.message,
+    });
+  }
+};
+
+// ===== PATCH /api/customers/:id/status =====
+exports.changeCustomerStatus = async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ success: false, message: 'Customer ID is required' });
+    }
+
+    const { status, reason } = req.body;
+    const allowed = ['active', 'suspended', 'banned'];
+    if (!status || !allowed.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid status is required (active, suspended, or banned)',
+      });
+    }
+    if (status !== 'active' && !reason) {
+      return res.status(400).json({
+        success: false,
+        message: 'Reason is required when suspending or banning a customer',
+      });
+    }
+
+    const [affected] = await db.users.update(
+      {
+        status,
+        status_reason: status === 'active' ? null : reason,
+        modified_at: new Date(),
+      },
+      { where: { user_id: userId } }
+    );
+
+    if (affected === 0) {
+      return res.status(404).json({ success: false, message: 'Customer not found' });
+    }
+
+    return res
+      .status(200)
+      .json({ success: true, message: `Customer status changed to ${status} successfully` });
+  } catch (error) {
+    logger.error(`Error changing customer status: ${error.message}`, { stack: error.stack });
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to change customer status',
+      error: error.message,
+    });
+  }
+};
+
+// ===== DELETE /api/customers/:id =====
+exports.deleteCustomer = async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ success: false, message: 'Customer ID is required' });
+    }
+
+    await db.sequelize.transaction(async (t) => {
+      const customer = await db.users.findByPk(userId, { transaction: t });
+      if (!customer) throw new Error('Customer not found');
+
+      await db.user_role.destroy({ where: { user_id: userId }, transaction: t });
+      await db.user_address.destroy({ where: { user_id: userId }, transaction: t });
+      // NOTE: Nếu có phụ thuộc khác (orders, reviews, …) hãy xử lý theo business logic
+
+      await customer.destroy({ transaction: t });
+    });
+
+    return res.status(200).json({ success: true, message: 'Customer account deleted successfully' });
+  } catch (error) {
+    if (error.message === 'Customer not found') {
+      return res.status(404).json({ success: false, message: 'Customer not found' });
+    }
+    if (error.original?.code === 'ER_ROW_IS_REFERENCED_2') {
+      return res.status(409).json({
+        success: false,
+        message: 'Cannot delete: customer has related records (orders, etc.)',
+      });
+    }
+    logger.error(`Error deleting customer: ${error.message}`, { stack: error.stack });
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to delete customer account',
+      error: error.message,
+    });
+  }
 };

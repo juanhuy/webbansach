@@ -1,15 +1,13 @@
+// routes/cartRoutes.js
 const express = require('express');
 const router = express.Router();
 const cartController = require('../controllers/cartController');
-const customerAuth = require('../middlewares/customerAuth');
+const { customerAuth } = require('../middlewares/auth'); // ✅ dùng auth.js mới
 
-router.use(customerAuth)
-router.post('/add', cartController.addToCart);
-
-router.get('/', cartController.getCart);
-
-router.put('/update', cartController.updateCartItem);
-
-router.delete('/:cart_item_id', cartController.removeCartItem);
+// KHÔNG dùng router.use(...) để linh hoạt từng route
+router.post('/add',    customerAuth, cartController.addToCart);
+router.get('/',        customerAuth, cartController.getCart);
+router.put('/update',  customerAuth, cartController.updateCartItem);
+router.delete('/:cart_item_id', customerAuth, cartController.removeCartItem);
 
 module.exports = router;

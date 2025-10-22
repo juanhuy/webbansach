@@ -1,139 +1,145 @@
+// src/services/productService.js
 import axios from 'axios';
 import { backendUrl } from '../App';
 
+/** Gắn header auth từ localStorage */
+const withAuthHeaders = () => {
+  const token = localStorage.getItem('token');
+  const headers = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+    headers['token'] = token; // tương thích backend cũ nếu còn dùng
+  }
+  return { headers };
+};
+
+/** Object -> query string, bỏ undefined/null/'' */
+const toQueryString = (obj = {}) => {
+  const qs = new URLSearchParams();
+  Object.entries(obj).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === '') return;
+    if (Array.isArray(v)) v.forEach((i) => qs.append(k, i));
+    else qs.append(k, v);
+  });
+  return qs.toString();
+};
+
+/** Chuẩn hoá lỗi */
+const normalizeError = (err) => {
+  if (err?.response?.data) return err.response.data;
+  if (err?.message) return { success: false, message: err.message };
+  return { success: false, message: 'Unknown error' };
+};
+
 const productService = {
-    /**
-     * Get paginated list of products with filtering options
-     * @param {Object} options - Query parameters
-     * @returns {Promise} Promise with product data
-     */
-    getProducts: async (options = {}) => {
-        try {
-            const queryParams = new URLSearchParams();
-
-            // Add all options as query parameters
-            Object.entries(options).forEach(([key, value]) => {
-                if (value !== undefined && value !== null && value !== '') {
-                    queryParams.append(key, value);
-                }
-            });
-
-            const response = await axios.get(`${backendUrl}/api/product/list?${queryParams.toString()}`, {
-                headers: { token: localStorage.getItem('token') }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
-
-    /**
-     * Get detailed information for a single product
-     * @param {string|number} productId - Product ID
-     * @returns {Promise} Promise with product details
-     */
-    getProductDetails: async (productId) => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/product/details/${productId}`, {
-                headers: { token: localStorage.getItem('token') }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
-
-    /**
-     * Get product information for editing
-     * @param {string|number} productId - Product ID
-     * @param {string} token - Admin authentication token
-     * @returns {Promise} Promise with product data ready for edit form
-     */
-    getProductForEdit: async (productId, token) => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/product/edit/${productId}`, {
-                headers: { token }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
-
-    /**
-     * Add a new product
-     * @param {FormData} formData - Product form data with images
-     * @param {string} token - Admin authentication token
-     * @returns {Promise} Promise with created product data
-     */
-    addProduct: async (formData, token) => {
-        try {
-            const response = await axios.post(`${backendUrl}/api/product/add`, formData, {
-                headers: {
-                    token,
-                    'Content-Type': 'multipart/form-data'
-                }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
-
-    /**
-     * Update an existing product
-     * @param {string|number} productId - Product ID to update
-     * @param {FormData} formData - Product form data with images
-     * @param {string} token - Admin authentication token
-     * @returns {Promise} Promise with update status
-     */
-    updateProduct: async (productId, formData, token) => {
-        try {
-            const response = await axios.put(`${backendUrl}/api/product/update/${productId}`, formData, {
-                headers: {
-                    token,
-                    'Content-Type': 'multipart/form-data'
-                }
-            });
-
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
-    /**
-     * Delete a product
-     * @param {string|number} productId - Product ID to delete
-     * @param {string} token - Admin authentication token
-     * @returns {Promise} Promise with deletion status
-     */
-    deleteProduct: async (productId, token) => {
-        try {
-            const response = await axios.delete(`${backendUrl}/api/product/${productId}`, {
-                headers: { token }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
-    },
-
-    /**
-     * Delete a product image
-     * @param {string|number} imageId - Image ID to delete
-     * @param {string} token - Admin authentication token
-     * @returns {Promise} Promise with deletion status
-     */
-    deleteProductImage: async (imageId, token) => {
-        try {
-            const response = await axios.delete(`${backendUrl}/api/product/image/${imageId}`, {
-                headers: { token }
-            });
-            return response.data;
-        } catch (error) {
-            throw error.response ? error.response.data : error;
-        }
+  /**
+   * Get paginated list of products with filtering options
+   * options: { page, limit, search, category_id, sort_by, sort_order, min_price, max_price, in_stock }
+   */
+  async getProducts(options = {}) {
+    try {
+      const q = toQueryString(options);
+      const url = `${backendUrl}/api/products${q ? `?${q}` : ''}`;
+      const res = await axios.get(url, withAuthHeaders());
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
     }
+  },
+
+  /** Get detailed information for a single product */
+  async getProductDetails(productId) {
+    try {
+      const res = await axios.get(
+        `${backendUrl}/api/product/details/${productId}`,
+        withAuthHeaders()
+      );
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
+    }
+  },
+
+  /** Get product information for editing */
+  async getProductForEdit(productId) {
+    try {
+      const res = await axios.get(
+        `${backendUrl}/api/product/edit/${productId}`,
+        withAuthHeaders()
+      );
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
+    }
+  },
+
+  /** Add a new product (FormData với ảnh) */
+  async addProduct(formData) {
+    try {
+      // KHÔNG set Content-Type để browser tự set boundary
+      const res = await axios.post(
+        `${backendUrl}/api/products`,
+        formData,
+        withAuthHeaders()
+      );
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
+    }
+  },
+
+  /** Update an existing product (FormData với ảnh) */
+  async updateProduct(productId, formData) {
+    try {
+      const res = await axios.put(
+        `${backendUrl}/api/products/:id${productId}`,
+        formData,
+        withAuthHeaders()
+      );
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
+    }
+  },
+
+  /** Delete a product */
+  async deleteProduct(productId) {
+    try {
+      const res = await axios.delete(
+        `${backendUrl}/api/products/:id${productId}`,
+        withAuthHeaders()
+      );
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
+    }
+  },
+
+  /** Delete a product image */
+  async deleteProductImage(imageId) {
+    try {
+      const res = await axios.delete(
+        `${backendUrl}/api/product/image/${imageId}`,
+        withAuthHeaders()
+      );
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
+    }
+  },
+
+  /** (Tuỳ chọn) Best-sellers */
+  async getBestSellers() {
+    try {
+      const res = await axios.get(
+        `${backendUrl}/api/product/best-sellers`,
+        withAuthHeaders()
+      );
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
+    }
+  },
 };
 
 export default productService;
