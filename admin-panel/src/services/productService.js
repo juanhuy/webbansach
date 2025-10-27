@@ -51,7 +51,7 @@ const productService = {
   async getProductDetails(productId) {
     try {
       const res = await axios.get(
-        `${backendUrl}/api/product/details/${productId}`,
+        `${backendUrl}/api/products/details/${productId}`,
         withAuthHeaders()
       );
       return res.data;
@@ -64,7 +64,7 @@ const productService = {
   async getProductForEdit(productId) {
     try {
       const res = await axios.get(
-        `${backendUrl}/api/product/edit/${productId}`,
+        `${backendUrl}/api/products/edit/${productId}`,
         withAuthHeaders()
       );
       return res.data;
@@ -106,7 +106,7 @@ const productService = {
   async deleteProduct(productId) {
     try {
       const res = await axios.delete(
-        `${backendUrl}/api/products/:id${productId}`,
+        `${backendUrl}/api/products/${productId}`,
         withAuthHeaders()
       );
       return res.data;
@@ -119,7 +119,7 @@ const productService = {
   async deleteProductImage(imageId) {
     try {
       const res = await axios.delete(
-        `${backendUrl}/api/product/image/${imageId}`,
+        `${backendUrl}/api/products/image/${imageId}`,
         withAuthHeaders()
       );
       return res.data;
@@ -132,7 +132,7 @@ const productService = {
   async getBestSellers() {
     try {
       const res = await axios.get(
-        `${backendUrl}/api/product/best-sellers`,
+        `${backendUrl}/api/products/best-sellers`,
         withAuthHeaders()
       );
       return res.data;

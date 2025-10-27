@@ -13,7 +13,7 @@ const {
   product,
 } = require('../models/mysql');
 const logger = require('../utils/logger');
-const Stripe = require('stripe');
+// const Stripe = require('stripe'); // ⛔️ TẮT STRIPE
 const axios = require('axios');
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
@@ -23,7 +23,7 @@ const Op = Sequelize.Op;
 // ===== Config =====
 const currency = 'usd';
 const deliveryCharge = 1; // nếu có dùng
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+// const stripe = new Stripe(process.env.STRIPE_SECRET_KEY); // ⛔️ TẮT STRIPE
 
 // Affiliate cookie key (đồng bộ hoá 1 tên duy nhất)
 const AFFILIATE_COOKIE_KEY = 'affiliate_links'; // cookie lưu array các affiliate hits
@@ -189,11 +189,11 @@ const updateAffiliateInfoCookies = (req, res, usedProductIds) => {
   }
 };
 
-// ---- Order item creation (handles affiliate + inventory SP) ----
+// ---- Order item creation (handles affiliate + inventory UPDATE) ----
 const createOrderItems = async (
   orderId,
   items,
-  orderStatus = 'pending',
+  orderStatus = 'pending', // giữ để tương thích, không dùng nữa
   transaction,
   req,
   res,
@@ -203,13 +203,12 @@ const createOrderItems = async (
     const orderExists = await order.findByPk(orderId, { transaction });
     if (!orderExists) throw new Error(`Order with order_id ${orderId} does not exist`);
 
-    // Ưu tiên affiliateInfoFromExtraData (từ Stripe/MoMo metadata), nếu không có thì lấy từ cookie
+    // 1) Lấy affiliate (từ extraData nếu có, không thì từ cookie)
     let affiliateLinks = null;
     if (affiliateInfoFromExtraData) {
       affiliateLinks = Array.isArray(affiliateInfoFromExtraData)
         ? affiliateInfoFromExtraData
         : [affiliateInfoFromExtraData];
-      // đảm bảo field đồng nhất (link_id/product_id/influencer_id/clickTime)
       affiliateLinks = affiliateLinks
         .filter((l) => l && l.link_id && l.product_id && l.influencer_id)
         .map((l) => ({
@@ -232,10 +231,17 @@ const createOrderItems = async (
 
     const usedAffiliateProductIds = new Set();
 
+    // 2) Tạo order_items + trừ kho từng item (thay cho SP)
     for (const item of items) {
-      const inventoryExists = await product_inventory.findByPk(item.inventory_id, { transaction });
-      if (!inventoryExists) throw new Error(`Invalid inventory_id: ${item.inventory_id}`);
+      const inv = await product_inventory.findByPk(item.inventory_id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!inv) throw new Error(`Invalid inventory_id: ${item.inventory_id}`);
 
+      const qty = ensureNumber(item.quantity, 1);
+      if (ensureNumber(inv.quantity, 0) < qty) {
+        throw new Error(`Insufficient inventory quantity for inventory_id=${item.inventory_id}`);
+      }
+
+      // Insert order_item (giữ nguyên link_id nếu có affiliate map theo product_id)
       const pid = Number(item.product_id);
       const matchingAffiliate = mostRecentByProduct[pid] || null;
 
@@ -243,21 +249,33 @@ const createOrderItems = async (
         {
           order_id: orderId,
           inventory_id: item.inventory_id,
-          quantity: ensureNumber(item.quantity, 1),
+          quantity: qty,
           link_id: matchingAffiliate ? matchingAffiliate.link_id : null,
         },
         { transaction }
       );
 
+      // Trừ kho an toàn (điều kiện quantity >= qty để tránh âm)
+      const [affected] = await product_inventory.update(
+        { quantity: sequelize.literal(`quantity - ${qty}`) },
+        {
+          where: {
+            inventory_id: item.inventory_id,
+            quantity: { [Op.gte]: qty },
+          },
+          transaction,
+        }
+      );
+
+      if (!affected) {
+        // Phòng case race condition: nếu không update được => hết hàng
+        throw new Error(`Insufficient inventory quantity for inventory_id=${item.inventory_id}`);
+      }
+
       if (matchingAffiliate) usedAffiliateProductIds.add(pid);
     }
 
-    // cập nhật tồn kho qua stored procedure
-    await sequelize.query('CALL update_inventory_on_order(:orderId, :orderStatus)', {
-      replacements: { orderId, orderStatus },
-      transaction,
-    });
-
+    // 3) Cập nhật/làm sạch cookie affiliate theo product đã dùng
     if (usedAffiliateProductIds.size > 0 && res) {
       updateAffiliateInfoCookies(req, res, usedAffiliateProductIds);
     }
@@ -342,135 +360,19 @@ const placeOrder = async (req, res) => {
   }
 };
 
-// ====== Stripe ======
+// ====== Stripe (DISABLED) ======
 const placeOrderStripe = async (req, res) => {
-  try {
-    const userId = req.user_id;
-    const { address, amount } = req.body;
-
-    if (!userId || !address || amount === undefined) {
-      return res.status(400).json({ success: false, message: 'Missing required fields: userId, address, amount' });
-    }
-    if (!address.recipient_name || !address.phone_num || !address.address) {
-      return res.status(400).json({ success: false, message: 'Missing required address fields' });
-    }
-
-    const items = await getCartItems(userId);
-    if (items.length === 0) return res.status(400).json({ success: false, message: 'Cart is empty' });
-
-    const minimumAmountUSD = 0.5;
-    const amt = ensureNumber(amount);
-    if (amt < minimumAmountUSD) {
-      return res.status(400).json({ success: false, message: `Total must be ≥ ${minimumAmountUSD} USD` });
-    }
-
-    // Gắn affiliate vào metadata (JSON string)
-    const affiliateInfo = getAffiliateInfo(req);
-    const metadata = { user_id: String(userId) };
-    if (affiliateInfo) metadata.affiliate_info = JSON.stringify(affiliateInfo);
-
-    const line_items = [
-      {
-        price_data: {
-          currency,
-          product_data: { name: 'Order Total (Products + Delivery)' },
-          unit_amount: Math.round(amt * 100),
-        },
-        quantity: 1,
-      },
-    ];
-
-    const session = await stripe.checkout.sessions.create({
-      success_url: `${process.env.STRIPE_RETURN_URL}?success=true&user_id=${userId}`,
-      cancel_url: `${process.env.STRIPE_RETURN_URL}?success=false&user_id=${userId}`,
-      line_items,
-      mode: 'payment',
-      metadata,
-    });
-
-    return res.status(200).json({ success: true, session_url: session.url, session_id: session.id });
-  } catch (error) {
-    logger.error(`Error placing Stripe order: ${error.message}`, { stack: error.stack });
-    return res.status(500).json({ success: false, message: 'Failed to initiate Stripe payment', error: error.message });
-  }
+  return res.status(501).json({
+    success: false,
+    message: 'Stripe is temporarily disabled on this server.',
+  });
 };
 
 const verifyStripe = async (req, res) => {
-  const transaction = await sequelize.transaction();
-  try {
-    const user_id = req.user_id;
-    const { sessionId, success, address, amount } = req.body;
-
-    if (!sessionId || !user_id || typeof success === 'undefined' || !address || amount === undefined) {
-      await transaction.rollback();
-      return res.status(400).json({ success: false, message: 'Missing required fields' });
-    }
-    if (!address.recipient_name || !address.phone_num || !address.address) {
-      await transaction.rollback();
-      return res.status(400).json({ success: false, message: 'Missing required address fields' });
-    }
-
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-    if (String(session.metadata.user_id) !== String(user_id)) {
-      await transaction.rollback();
-      return res.status(403).json({ success: false, message: 'Invalid session: user_id mismatch' });
-    }
-
-    if (String(success) === 'true' && session.payment_status === 'paid') {
-      const items = await getCartItems(user_id, transaction);
-      if (!items.length) {
-        await transaction.rollback();
-        return res.status(400).json({ success: false, message: 'Cart is empty' });
-      }
-
-      const amt = ensureNumber(amount);
-      if (Math.abs(amt - session.amount_total / 100) > 0.01) {
-        await transaction.rollback();
-        return res.status(400).json({
-          success: false,
-          message: `Provided amount ${amt} USD does not match Stripe ${session.amount_total / 100} USD`,
-        });
-      }
-
-      const shippingAddressId = await ensureUserAddress(user_id, address, transaction);
-      const newOrder = await order.create(
-        { user_id, total: amt, status: 'processing', shipping_address_id: shippingAddressId },
-        { transaction }
-      );
-
-      // >>>>>>>>>> FIX: truyền affiliateInfoFromExtraData trực tiếp <<<<<<<<<<
-      let affiliateInfo = null;
-      if (session.metadata?.affiliate_info) {
-        try {
-          affiliateInfo = JSON.parse(session.metadata.affiliate_info);
-        } catch (e) {
-          logger.error(`Error parsing affiliate info from Stripe metadata: ${e.message}`);
-        }
-      }
-
-      await createOrderItems(newOrder.order_id, items, 'processing', transaction, req, res, affiliateInfo);
-      await createPayment(newOrder.order_id, amt, 'stripe', transaction);
-      await clearCart(user_id, transaction);
-
-      await transaction.commit();
-      return res
-        .status(200)
-        .json({ success: true, message: 'Payment verified and order created successfully', order_id: newOrder.order_id });
-    }
-
-    await transaction.commit();
-    return res.status(200).json({ success: false, message: 'Payment failed or not paid, no order created' });
-  } catch (error) {
-    await transaction.rollback();
-    logger.error(`Error verifying Stripe payment: ${error.message}`, {
-      stack: error.stack,
-      request: { user_id: req.user_id, body: req.body },
-    });
-    if (/Insufficient inventory quantity/i.test(error.message)) {
-      return res.status(400).json({ success: false, message: 'Not enough stock available', error: error.message });
-    }
-    return res.status(500).json({ success: false, message: 'Failed to verify payment and create order', error: error.message });
-  }
+  return res.status(501).json({
+    success: false,
+    message: 'Stripe verification is temporarily disabled on this server.',
+  });
 };
 
 // ====== MoMo ======
@@ -620,7 +522,7 @@ const verifyMomo = async (req, res) => {
       { transaction }
     );
 
-    // >>>>>>>>>> FIX: truyền affiliateInfoFromExtraData trực tiếp <<<<<<<<<<
+    // Truyền affiliate info lấy từ extraData vào createOrderItems
     let affiliateInfo = null;
     if (extraDataObj.affiliate_info) {
       try {
@@ -690,7 +592,7 @@ const allOrders = async (req, res) => {
       where: whereConditions,
       include: [
         { model: users, as: 'user', attributes: ['username', 'email', 'phone_num'] },
-        // >>>>>>>>>> FIX: lấy payment mới nhất đúng cách với hasMany
+        // lấy payment mới nhất đúng cách với hasMany
         {
           model: payment,
           as: 'payments',
@@ -900,8 +802,8 @@ const cancelOrder = async (req, res) => {
 
 module.exports = {
   placeOrder,
-  placeOrderStripe,
-  verifyStripe,
+  placeOrderStripe,  
+  verifyStripe,       
   placeOrderMomo,
   verifyMomo,
   allOrders,

@@ -13,7 +13,6 @@ const {
   checkUserRole,
 } = require('../controllers/userController');
 
-// ✅ dùng middleware hợp nhất
 const { auth, adminOnly, kolOnly } = require('../middlewares/auth');
 
 const router = express.Router();

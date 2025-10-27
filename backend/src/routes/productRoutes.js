@@ -29,12 +29,7 @@ router.use((req, res, next) => {
   next();
 });
 
-/**
- * ===== PUBLIC (GET) =====
- * Đặt các route cụ thể TRƯỚC, route động `/:id` ĐỂ CUỐI.
- */
 
-// Alias cũ & mới để tương thích FE
 router.get('/best-sellers', listBestSellers);
 
 // Canonical mới: /api/products/filter
@@ -62,10 +57,7 @@ router.get('/edit/:id', auth, getProduct);
 // ===== CUỐI CÙNG: dynamic param =====
 router.get('/:id', getProduct);
 
-/**
- * ===== ADMIN (POST/PUT/DELETE) =====
- * Lưu ý: đặt auth TRƯỚC adminOnly và TRƯỚC upload để chặn upload khi không có quyền
- */
+
 router.post(
   '/',
   auth,

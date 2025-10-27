@@ -1,5 +1,5 @@
 // src/pages/Product.jsx
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ShopContext } from "../context/ShopContext";
 import RelatedProducts from "../components/RelatedProducts";
@@ -39,12 +39,26 @@ const Product = () => {
   const [reviews, setReviews] = useState([]);
   const [error, setError] = useState("");
 
-  // ---- derive images, inventory, sizes, flags from productData (dù backend trả tên khác nhau vẫn chạy) ----
+  // tránh null khi render alt/title
+  const safeName = productData?.name ?? "Product";
+
+  // ===== EVENT LOGGING =====
+  const viewStartRef = useRef(null);
+  const MIN_DWELL_MS = 800;
+
+  const postEvent = async (payload) => {
+    try {
+      await axios.post(`${backendUrl}/api/events`, payload, { withCredentials: true });
+    } catch {
+      // không chặn UI
+    }
+  };
+  // ===== END EVENT LOGGING =====
+
+  // ---- derive images, inventory, sizes, flags ----
   const invList = useMemo(() => {
     if (!productData) return [];
-    // backend có thể trả inventory hoặc product_inventories
     const raw = productData.inventory ?? productData.product_inventories ?? [];
-    // Chuẩn hoá mỗi item: { size, price, quantity, available }
     return (Array.isArray(raw) ? raw : []).map((i) => ({
       size: i.size ?? i.Size ?? i.variant_size ?? null,
       price: Number(i.price ?? i.Price ?? i.unit_price ?? NaN),
@@ -68,11 +82,7 @@ const Product = () => {
   const imageList = useMemo(() => {
     if (!productData) return [];
     const out = [];
-
-    // small_image (nếu có)
     if (productData.small_image) out.push(asUrl(productData.small_image));
-
-    // Trường image có thể: string[], [{url}], [{image}], [{image_url}]
     const imgs = Array.isArray(productData.image) ? productData.image : [];
     for (const it of imgs) {
       if (!it) continue;
@@ -82,15 +92,12 @@ const Product = () => {
           : it.url ?? it.image ?? it.image_url ?? it.path ?? null;
       if (path) out.push(asUrl(path));
     }
-
-    // Loại trùng
     return Array.from(new Set(out.filter(Boolean)));
   }, [productData]);
 
   const firstImage = useMemo(() => imageList[0] ?? "", [imageList]);
 
   const getPriceBySize = useMemo(() => {
-    // trả về 1 hàm để dùng trong render (giữ đúng API hiện tại)
     return () => {
       try {
         if (invList.length) {
@@ -111,7 +118,6 @@ const Product = () => {
 
   const isOutOfStockForSize = (sz) => {
     const pick = sz ?? size;
-    // Không có inventory -> dùng cờ out_of_stock (nếu backend cấp)
     if (!invList.length) return !!productData?.out_of_stock;
     if (!pick) return false;
     const inv = invList.find((i) => i.size === pick);
@@ -126,7 +132,6 @@ const Product = () => {
       const p = await fetchProductById(productId);
       if (signal?.aborted) return;
 
-      // Chuẩn hoá id name desc...
       const normalized = {
         ...p,
         id: p?.id ?? p?.product_id ?? p?.Product?.product_id ?? null,
@@ -147,8 +152,7 @@ const Product = () => {
 
       setProductData(normalized);
       setImage(
-        (normalized.small_image && asUrl(normalized.small_image)) || // ưu tiên small_image
-          // nếu không có thì dùng ảnh đầu tiên trong danh sách đã gom
+        (normalized.small_image && asUrl(normalized.small_image)) ||
           (() => {
             const imgs = [];
             if (Array.isArray(normalized.image)) {
@@ -176,7 +180,7 @@ const Product = () => {
     try {
       if (productId == null) return;
       const url = new URL(`${backendUrl}/api/reviews/list`);
-      url.searchParams.set("product_id", productId); // backend của bạn đang dùng product_id
+      url.searchParams.set("product_id", productId);
       url.searchParams.set("limit", "10");
       url.searchParams.set("sort_by", "creation_at");
       url.searchParams.set("sort_order", "DESC");
@@ -201,6 +205,35 @@ const Product = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId]);
 
+  // ===== EVENT LOGGING – detail & view/dwell =====
+  useEffect(() => {
+    if (!productData?.id) return;
+    viewStartRef.current = Date.now();
+
+    postEvent({
+      event_type: "detail",
+      product_id: productData.id,
+      source: "product_page",
+    });
+
+    return () => {
+      const started = viewStartRef.current;
+      if (!started) return;
+      const dwell = Date.now() - started;
+      if (dwell >= MIN_DWELL_MS) {
+        postEvent({
+          event_type: "view",
+          product_id: productData.id,
+          source: "product_page",
+          dwell_ms: dwell,
+        });
+      }
+      viewStartRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productData?.id]);
+  // ===== END EVENT LOGGING =====
+
   // ---- Fallback UI ----
   if (!productData && !error) return <div className="p-6">Loading product…</div>;
   if (error) return <div className="p-6 text-red-600">Cannot load product: {error}</div>;
@@ -218,16 +251,16 @@ const Product = () => {
                 onClick={() => setImage(src)}
                 src={src}
                 className="thumbnail"
-                alt={`${productData.name}-${idx}`}
+                alt={`${safeName}-${idx}`}
               />
             ))}
           </div>
 
           <div className="w-full sm:w-[80%]">
             {image ? (
-              <img className="w-full h-auto" src={image} alt={productData.name} />
+              <img className="w-full h-auto" src={image} alt={safeName} />
             ) : firstImage ? (
-              <img className="w-full h-auto" src={firstImage} alt={productData.name} />
+              <img className="w-full h-auto" src={firstImage} alt={safeName} />
             ) : (
               <p>No image available</p>
             )}
@@ -236,7 +269,7 @@ const Product = () => {
 
         {/* Right: Product details */}
         <div className="flex-1">
-          <h1 className="product-title">{productData.name}</h1>
+          <h1 className="product-title">{safeName}</h1>
 
           <p className="product-price">
             {Number.isFinite(getPriceBySize())
@@ -244,7 +277,7 @@ const Product = () => {
               : "—"}
           </p>
 
-          <p className="product-desc">{productData.description}</p>
+          <p className="product-desc">{productData?.description ?? ""}</p>
 
           {!!sizesList.length && (
             <div className="sizes-wrap">
@@ -270,10 +303,18 @@ const Product = () => {
           )}
 
           <button
-            onClick={() => addToCart(productId, requiresSize ? size : null)}
+            onClick={async () => {
+              await postEvent({
+                event_type: "add_to_cart",
+                product_id: productData?.id,
+                source: "product_page",
+                meta_json: size ? { size_selected: size } : null,
+              });
+              addToCart(productId, requiresSize ? size : null);
+            }}
             className="add-btn"
             disabled={
-              productData.out_of_stock ||
+              productData?.out_of_stock ||
               (requiresSize ? (!size || isOutOfStockForSize()) : false)
             }
           >
@@ -304,7 +345,7 @@ const Product = () => {
 
         <div className="tab-content">
           {activeTab === "description" ? (
-            <p>{productData.description}</p>
+            <p>{productData?.description ?? ""}</p>
           ) : (
             <div className="reviews-wrap">
               {reviews.length === 0 ? (
@@ -329,20 +370,25 @@ const Product = () => {
       </div>
 
       <RelatedProducts
-        // chấp cả category dạng object hoặc id/slug
         category={
-          productData.category_id ??
-          productData.category?.category_id ??
-          productData.category ??
+          productData?.category_id ??
+          productData?.category?.category_id ??
+          productData?.category ??
           null
         }
         subCategory={
-          productData.subCategory_id ??
-          productData.subCategory?.subCategory_id ??
-          productData.subCategory ??
+          productData?.subCategory_id ??
+          productData?.subCategory?.subCategory_id ??
+          productData?.subCategory ??
           null
         }
         productId={productId}
+        onItemClick={(pid, index) => postEvent({
+          event_type: "click_reco",
+          product_id: pid,
+          source: "pd_similar",
+          position: (index ?? 0) + 1
+        })}
       />
     </div>
   );
