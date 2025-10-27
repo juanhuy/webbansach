@@ -3,13 +3,21 @@ import axios from 'axios';
 import { backendUrl } from '../App';
 
 /** Gắn header auth từ localStorage */
-const withAuthHeaders = () => {
+const authHeaders = () => {
   const token = localStorage.getItem('token');
   const headers = {};
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
-    headers['token'] = token; // tương thích backend cũ nếu còn dùng
+    headers['token'] = token; // nếu backend cũ vẫn đọc header này
   }
+  return headers;
+};
+
+/** Gắn headers theo kiểu dữ liệu */
+const withHeaders = ({ isFormData = false } = {}) => {
+  const headers = authHeaders();
+  // KHÔNG set Content-Type khi là FormData để browser tự set boundary
+  if (!isFormData) headers['Content-Type'] = 'application/json';
   return { headers };
 };
 
@@ -32,15 +40,12 @@ const normalizeError = (err) => {
 };
 
 const productService = {
-  /**
-   * Get paginated list of products with filtering options
-   * options: { page, limit, search, category_id, sort_by, sort_order, min_price, max_price, in_stock }
-   */
+  /** Get paginated list of products with filtering options */
   async getProducts(options = {}) {
     try {
       const q = toQueryString(options);
       const url = `${backendUrl}/api/products${q ? `?${q}` : ''}`;
-      const res = await axios.get(url, withAuthHeaders());
+      const res = await axios.get(url, withHeaders());
       return res.data;
     } catch (error) {
       throw normalizeError(error);
@@ -52,7 +57,7 @@ const productService = {
     try {
       const res = await axios.get(
         `${backendUrl}/api/products/details/${productId}`,
-        withAuthHeaders()
+        withHeaders()
       );
       return res.data;
     } catch (error) {
@@ -65,7 +70,7 @@ const productService = {
     try {
       const res = await axios.get(
         `${backendUrl}/api/products/edit/${productId}`,
-        withAuthHeaders()
+        withHeaders()
       );
       return res.data;
     } catch (error) {
@@ -76,11 +81,10 @@ const productService = {
   /** Add a new product (FormData với ảnh) */
   async addProduct(formData) {
     try {
-      // KHÔNG set Content-Type để browser tự set boundary
       const res = await axios.post(
         `${backendUrl}/api/products`,
         formData,
-        withAuthHeaders()
+        withHeaders({ isFormData: true })
       );
       return res.data;
     } catch (error) {
@@ -92,9 +96,23 @@ const productService = {
   async updateProduct(productId, formData) {
     try {
       const res = await axios.put(
-        `${backendUrl}/api/products/:id${productId}`,
+        `${backendUrl}/api/products/${productId}`,      // ✅ Sửa ở đây
         formData,
-        withAuthHeaders()
+        withHeaders({ isFormData: true })
+      );
+      return res.data;
+    } catch (error) {
+      throw normalizeError(error);
+    }
+  },
+
+  /** (Tuỳ chọn) Update JSON-only khi không upload ảnh */
+  async updateProductJson(productId, payload) {
+    try {
+      const res = await axios.put(
+        `${backendUrl}/api/products/${productId}`,
+        payload,
+        withHeaders({ isFormData: false })
       );
       return res.data;
     } catch (error) {
@@ -107,7 +125,7 @@ const productService = {
     try {
       const res = await axios.delete(
         `${backendUrl}/api/products/${productId}`,
-        withAuthHeaders()
+        withHeaders()
       );
       return res.data;
     } catch (error) {
@@ -120,7 +138,7 @@ const productService = {
     try {
       const res = await axios.delete(
         `${backendUrl}/api/products/image/${imageId}`,
-        withAuthHeaders()
+        withHeaders()
       );
       return res.data;
     } catch (error) {
@@ -128,12 +146,12 @@ const productService = {
     }
   },
 
-  /** (Tuỳ chọn) Best-sellers */
+  /** Best-sellers */
   async getBestSellers() {
     try {
       const res = await axios.get(
         `${backendUrl}/api/products/best-sellers`,
-        withAuthHeaders()
+        withHeaders()
       );
       return res.data;
     } catch (error) {

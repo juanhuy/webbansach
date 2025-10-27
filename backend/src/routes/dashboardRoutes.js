@@ -9,7 +9,7 @@ const {
 } = require('../controllers/dashboardController');
 
 
-// ✅ Dùng JWT middleware mới
+
 const { auth, adminOnly } = require('../middlewares/auth');
 
 const router = express.Router();
