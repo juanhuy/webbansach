@@ -15,28 +15,63 @@ const { sequelize } = require('./models/mysql');
 const app = express();
 console.log('[DB]', sequelize.config.host, sequelize.config.database);
 
+// ===== Allowed origins =====
+const allowedOrigins = (process.env.FRONTEND_ORIGINS || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
+if (allowedOrigins.length === 0) {
+  allowedOrigins.push(
+    'http://localhost:5000',
+    'http://127.0.0.1:5000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173'
+  );
+}
+
 // ---------- Core middlewares ----------
 app.use(cookieParser());
-app.use(helmet());
-app.use(
-  cors({
-    origin: true, // hoặc ['http://localhost:5173']
-    credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization', 'token'],
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  })
-);
+
+// CORS cho API
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin) return cb(null, true); // Postman/curl
+    if (allowedOrigins.includes(origin)) return cb(null, true);
+    return cb(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'token'],
+}));
+app.options('*', cors());
+
+// HELMET: đổi CORP để ảnh cross-origin không bị chặn
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginEmbedderPolicy: false,
+  contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
+}));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use(
-  morgan('dev', {
-    stream: { write: (msg) => logger.info(msg.trim()) },
-  })
-);
+app.use(morgan('dev', {
+  stream: { write: (msg) => logger.info(msg.trim()) },
+}));
 
-// Static files
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// ------- Static files (/uploads) -------
+// Dùng path tuyệt đối an toàn: thư mục uploads ở project root
+const uploadsDir = path.resolve(process.cwd(), 'uploads');
+app.use('/uploads', express.static(uploadsDir, {
+  fallthrough: true,
+  setHeaders: (res) => {
+    // Then chốt để tránh NotSameOrigin do CORP
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    // Ảnh (GET, không cookie) có thể mở * trong dev cho nhanh
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  },
+}));
 
 // (tuỳ chọn) no-cache cho vài endpoint động dễ bị 304 khi dev
 app.use(['/api/cart', '/api/orders', '/api/recommend', '/api/events'], (req, res, next) => {
@@ -59,7 +94,8 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 app.use('/api/users/login', loginLimiter);
-app.use('/api/users/admin', loginLimiter); // nếu đây KHÔNG phải login, hãy bỏ limiter
+// Nếu /api/users/admin KHÔNG phải login, cân nhắc bỏ limiter
+app.use('/api/users/admin', loginLimiter);
 
 // ---------- API Routes ----------
 // ⚠️ ĐẶT CÁC ROUTER CHUYÊN BIỆT TRƯỚC
@@ -69,7 +105,7 @@ app.use('/api/categories', require('./routes/categoryRoutes'));
 app.use('/api/customers', require('./routes/customerRoutes'));
 app.use('/api/kol-tiers', require('./routes/kolTierRoutes'));
 app.use('/api/kols', require('./routes/kolRoutes'));
-app.use('/api/orders', require('./routes/orderRoutes')); // <-- /api/orders/place ở đây
+app.use('/api/orders', require('./routes/orderRoutes')); // <-- /api/orders/place
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 app.use('/api/kol-payouts', require('./routes/kolPayoutRoutes'));
 app.use('/api/reviews', require('./routes/reviewRoutes'));
@@ -80,11 +116,7 @@ app.use('/api/kol-report', require('./routes/KolRoutes/kolReportRoutes'));
 app.use('/api/cart', require('./routes/cartRoutes'));
 app.use('/api/recommend', require('./routes/recommend'));
 app.use('/api/events', require('./routes/eventRoutes'));
-
-
 app.use('/api/order1', require('./routes/order1Routes'));
-
-
 app.use('/api', require('./routes/index'));
 
 // ---------- 404 ----------

@@ -17,19 +17,8 @@ const Product = () => {
     return Number.isFinite(n) ? n : rawId;
   }, [rawId]);
 
-  const { addToCart, currency, backendUrl, fetchProductById } = useContext(ShopContext);
-
-  // ---- URL helpers ----
-  const baseImageUrl = useMemo(() => {
-    const base = (backendUrl || "").replace(/\/+$/, "");
-    return `${base}/uploads/`;
-  }, [backendUrl]);
-
-  const asUrl = (p) => {
-    if (!p) return "";
-    const s = String(p);
-    return /^https?:\/\//i.test(s) ? s : `${baseImageUrl}${s.replace(/^\/+/, "")}`;
-  };
+  // LẤY buildAssetUrl TỪ CONTEXT
+  const { addToCart, currency, backendUrl, fetchProductById, buildAssetUrl } = useContext(ShopContext);
 
   // ---- state ----
   const [productData, setProductData] = useState(null);
@@ -39,7 +28,6 @@ const Product = () => {
   const [reviews, setReviews] = useState([]);
   const [error, setError] = useState("");
 
-  // tránh null khi render alt/title
   const safeName = productData?.name ?? "Product";
 
   // ===== EVENT LOGGING =====
@@ -79,10 +67,11 @@ const Product = () => {
 
   const requiresSize = sizesList.length > 0;
 
+  // DÙNG buildAssetUrl CHO DANH SÁCH ẢNH
   const imageList = useMemo(() => {
     if (!productData) return [];
     const out = [];
-    if (productData.small_image) out.push(asUrl(productData.small_image));
+    if (productData.small_image) out.push(buildAssetUrl(productData.small_image));
     const imgs = Array.isArray(productData.image) ? productData.image : [];
     for (const it of imgs) {
       if (!it) continue;
@@ -90,10 +79,10 @@ const Product = () => {
         typeof it === "string"
           ? it
           : it.url ?? it.image ?? it.image_url ?? it.path ?? null;
-      if (path) out.push(asUrl(path));
+      if (path) out.push(buildAssetUrl(path));
     }
     return Array.from(new Set(out.filter(Boolean)));
-  }, [productData]);
+  }, [productData, buildAssetUrl]);
 
   const firstImage = useMemo(() => imageList[0] ?? "", [imageList]);
 
@@ -152,7 +141,7 @@ const Product = () => {
 
       setProductData(normalized);
       setImage(
-        (normalized.small_image && asUrl(normalized.small_image)) ||
+        (normalized.small_image && buildAssetUrl(normalized.small_image)) ||
           (() => {
             const imgs = [];
             if (Array.isArray(normalized.image)) {
@@ -161,7 +150,7 @@ const Product = () => {
                   typeof it === "string"
                     ? it
                     : it?.url ?? it?.image ?? it?.image_url ?? null;
-                if (path) imgs.push(asUrl(path));
+                if (path) imgs.push(buildAssetUrl(path));
               }
             }
             return imgs[0] ?? "";
@@ -252,15 +241,16 @@ const Product = () => {
                 src={src}
                 className="thumbnail"
                 alt={`${safeName}-${idx}`}
+                onError={(e) => { e.currentTarget.src = "/placeholder.png"; }}
               />
             ))}
           </div>
 
           <div className="w-full sm:w-[80%]">
             {image ? (
-              <img className="w-full h-auto" src={image} alt={safeName} />
+              <img className="w-full h-auto" src={image} alt={safeName} onError={(e) => { e.currentTarget.src = "/placeholder.png"; }} />
             ) : firstImage ? (
-              <img className="w-full h-auto" src={firstImage} alt={safeName} />
+              <img className="w-full h-auto" src={firstImage} alt={safeName} onError={(e) => { e.currentTarget.src = "/placeholder.png"; }} />
             ) : (
               <p>No image available</p>
             )}
@@ -289,9 +279,7 @@ const Product = () => {
                     <button
                       key={index}
                       onClick={() => !disabled && setSize(item)}
-                      className={`size-btn ${item === size ? "active" : ""} ${
-                        disabled ? "disabled" : ""
-                      }`}
+                      className={`size-btn ${item === size ? "active" : ""} ${disabled ? "disabled" : ""}`}
                       disabled={disabled}
                     >
                       {item}
@@ -383,12 +371,14 @@ const Product = () => {
           null
         }
         productId={productId}
-        onItemClick={(pid, index) => postEvent({
-          event_type: "click_reco",
-          product_id: pid,
-          source: "pd_similar",
-          position: (index ?? 0) + 1
-        })}
+        onItemClick={(pid, index) =>
+          postEvent({
+            event_type: "click_reco",
+            product_id: pid,
+            source: "pd_similar",
+            position: (index ?? 0) + 1,
+          })
+        }
       />
     </div>
   );

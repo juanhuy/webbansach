@@ -5,9 +5,9 @@ import { ShopContext } from '../context/ShopContext';
 import Title from './Title';
 import ProductItem from './ProductItem';
 
-const SCORE_THRESHOLD = 0.05; //  NGƯỠNG LỌC 
-const MAX_RESULTS = 10;       // số SP hiển thị tối đa
-const MIN_FALLBACK = 4;       // nếu sau khi lọc còn quá ít, sẽ bổ sung tới ít nhất N sp (lấy theo score cao nhất)
+const SCORE_THRESHOLD = 0.05;
+const MAX_RESULTS = 10;
+const MIN_FALLBACK = 4;
 
 const RelatedProducts = ({ productId, onItemClick }) => {
   const { backendUrl } = useContext(ShopContext);
@@ -15,102 +15,143 @@ const RelatedProducts = ({ productId, onItemClick }) => {
   const [loading, setLoading] = useState(true);
   const lastImpressionIdsRef = useRef('');
 
- 
+  // API base (dùng proxy nếu cùng origin)
+  const apiBase = (() => {
+    try {
+      const be = (backendUrl || '').replace(/\/+$/, '');
+      if (!be) return '';
+      const w = window?.location?.origin || '';
+      return be && be !== w ? be : '';
+    } catch {
+      return '';
+    }
+  })();
+
+  const makeApiUrl = (path) => {
+    const p = path.startsWith('/') ? path : `/${path}`;
+    return apiBase ? `${apiBase}${p}` : p;
+  };
+
+  // === FIX QUAN TRỌNG: dựng URL ảnh đúng thư mục ===
+  // Quy ước:
+  // - nếu đã là absolute URL → trả về nguyên vẹn
+  // - nếu bắt đầu bằng 'uploads/' → thêm '/'
+  // - nếu bắt đầu bằng 'products/' → thêm '/uploads/'
+  // - nếu chỉ là tên file (không chứa '/') → '/uploads/products/<file>'
+  // - nếu là 'some/subdir/file' → '/uploads/some/subdir/file'
   const asUrl = (p) => {
     if (!p) return '';
-    const s = String(p).replace(/^\/+/, '');
-    if (/^https?:\/\//i.test(s)) return s;
-    return `${String(backendUrl || '').replace(/\/+$/, '')}/uploads/${s}`;
+    const raw = String(p).trim();
+    if (!raw) return '';
+    if (/^https?:\/\//i.test(raw)) return raw; // absolute
+
+    // xoá slash đầu
+    const s = raw.replace(/^\/+/, '');
+
+    if (s.startsWith('uploads/')) {
+      return makeApiUrl(`/${s}`);
+    }
+    if (s.startsWith('products/')) {
+      return makeApiUrl(`/uploads/${s}`);
+    }
+    if (!s.includes('/')) {
+      // CHỈ là tên file → mặc định nằm trong uploads/products
+      return makeApiUrl(`/uploads/products/${s}`);
+    }
+    // có subdir khác → để nguyên dưới /uploads
+    return makeApiUrl(`/uploads/${s}`);
   };
 
-  
+  // bóc tách fields
   const pickProductFields = (raw, score = 0) => {
-  const p = raw?.product || raw;
+    const p = raw?.product || raw;
 
-  const id = Number(
-    p?.product_id ??
-    p?.id ??
-    p?.inventory?.product_id ??
-    p?.product?.id ??
-    NaN
-  ) || undefined;
+    const id = Number(
+      p?.product_id ??
+      p?.id ??
+      p?.inventory?.product_id ??
+      p?.product?.id ??
+      NaN
+    ) || undefined;
 
- 
-  const firstNum = (v) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : undefined;
-  };
-  const minFromArray = (arr, keys = ['price', 'sale_price', 'final_price', 'unit_price', 'base_price']) => {
-    if (!Array.isArray(arr) || arr.length === 0) return undefined;
-    const nums = [];
-    for (const it of arr) {
-      for (const k of keys) {
-        const v = firstNum(it?.[k]);
-        if (v !== undefined) nums.push(v);
-      }
-      // lồng bên trong (inventory/variant/pivot)
-      for (const inner of ['inventory', 'variant', 'pivot']) {
-        if (it?.[inner]) {
-          for (const k of keys) {
-            const v = firstNum(it[inner]?.[k]);
-            if (v !== undefined) nums.push(v);
+    const firstNum = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : undefined;
+    };
+
+    const minFromArray = (arr, keys = ['price', 'sale_price', 'final_price', 'unit_price', 'base_price']) => {
+      if (!Array.isArray(arr) || arr.length === 0) return undefined;
+      const nums = [];
+      for (const it of arr) {
+        for (const k of keys) {
+          const v = firstNum(it?.[k]);
+          if (v !== undefined) nums.push(v);
+        }
+        for (const inner of ['inventory', 'variant', 'pivot']) {
+          if (it?.[inner]) {
+            for (const k of keys) {
+              const v = firstNum(it[inner]?.[k]);
+              if (v !== undefined) nums.push(v);
+            }
           }
         }
       }
+      return nums.length ? Math.min(...nums) : undefined;
+    };
+
+    let price =
+      firstNum(p?.price?.min) ??
+      firstNum(p?.min_price) ??
+      firstNum(p?.minPrice) ??
+      undefined;
+
+    if (price === undefined) {
+      price =
+        minFromArray(p?.product_inventories) ??
+        minFromArray(p?.inventories) ??
+        minFromArray(p?.inventory) ??
+        minFromArray(p?.variants) ??
+        minFromArray(p?.items) ??
+        undefined;
     }
-    return nums.length ? Math.min(...nums) : undefined;
+
+    if (price === undefined) price = 0;
+
+    const name = p?.name ?? p?.title ?? `#${id ?? ''}`;
+
+    // Mở rộng danh sách key ảnh hay gặp
+    const image =
+      p?.small_image ??
+      p?.image ??
+      p?.thumbnail ??
+      p?.images?.[0] ??
+      p?.product_images?.[0]?.image ??
+      p?.product_images?.[0]?.image_url ??   // <-- bổ sung
+      p?.product_images?.[0]?.url ??         // <-- bổ sung
+      p?.image_url ??                        // <-- bổ sung
+      p?.image_path ??                       // <-- bổ sung
+      '';
+
+    return { id, name, price, small_image: image, score };
   };
 
-  
-  let price =
-    firstNum(p?.price?.min) ??
-    firstNum(p?.min_price) ??
-    firstNum(p?.minPrice) ??
-    undefined;
-
-  
-  if (price === undefined) {
-    price =
-      minFromArray(p?.product_inventories) ??
-      minFromArray(p?.inventories) ??
-      minFromArray(p?.inventory) ??      
-      minFromArray(p?.variants) ??
-      minFromArray(p?.items) ??
-      undefined;
-  }
-
-  if (price === undefined) price = 0;
-
-  const name = p?.name ?? p?.title ?? `#${id ?? ''}`;
-  const image =
-    p?.small_image ??
-    p?.image ??
-    p?.thumbnail ??
-    p?.images?.[0] ??
-    p?.product_images?.[0]?.image ??
-    '';
-
-  return { id, name, price, small_image: image, score };
-};
-
-
   useEffect(() => {
-    if (!productId || !backendUrl) return;
+    if (!productId) return;
     const controller = new AbortController();
 
     (async () => {
       try {
         setLoading(true);
 
-        // 1) Gọi API gợi ý → trả về [{ product_id, score }, ...]
+        // 1) similar
         const { data } = await axios.get(
-          `${backendUrl.replace(/\/+$/, '')}/api/recommend/similar/${productId}`,
+          makeApiUrl(`/api/recommend/similar/${productId}`),
           { params: { limit: MAX_RESULTS }, signal: controller.signal }
         );
 
         const rawItems = Array.isArray(data?.items) ? data.items : [];
 
-        // 2) Chuẩn hoá & loại chính nó
+        // 2) chuẩn hóa
         const recs = rawItems
           .map((it) => ({
             id: Number(it?.product_id ?? it?.id ?? NaN),
@@ -118,48 +159,45 @@ const RelatedProducts = ({ productId, onItemClick }) => {
           }))
           .filter((x) => Number.isFinite(x.id) && x.id !== Number(productId));
 
-        // 3) Lọc theo ngưỡng score, sắp xếp giảm dần
+        // 3) lọc & sort
         let filtered = recs.filter((x) => x.score >= SCORE_THRESHOLD);
         filtered.sort((a, b) => b.score - a.score);
 
-        // 4) Nếu sau lọc còn ít hơn MIN_FALLBACK thì lấy bổ sung top theo score (đảm bảo hiển thị được)
+        // 4) fallback nếu ít
         if (filtered.length < MIN_FALLBACK) {
           const fallback = [...recs].sort((a, b) => b.score - a.score).slice(0, MIN_FALLBACK);
-          // hợp nhất fallback vào filtered (tránh trùng)
           const setIds = new Set(filtered.map((x) => x.id));
           for (const f of fallback) if (!setIds.has(f.id)) filtered.push(f);
           filtered.sort((a, b) => b.score - a.score);
         }
 
-        // 5) Giới hạn số lượng hiển thị
+        // 5) giới hạn
         filtered = filtered.slice(0, MAX_RESULTS);
 
-        // 6) Fetch chi tiết từng sản phẩm để render (name/price/image)
-        //    (Nếu bạn có endpoint bulk, đổi sang 1 call cho nhanh)
+        // 6) chi tiết
         const details = await Promise.all(
           filtered.map(async (r) => {
             try {
               const res = await axios.get(
-                `${backendUrl.replace(/\/+$/, '')}/api/products/${r.id}`,
+                makeApiUrl(`/api/products/${r.id}`),
                 { signal: controller.signal }
               );
               const payload = res?.data ?? {};
               return pickProductFields(payload, r.score);
             } catch {
-              // Nếu lỗi fetch chi tiết, vẫn trả object tối thiểu để không vỡ UI
               return { id: r.id, name: `#${r.id}`, price: 0, small_image: '', score: r.score };
             }
           })
         );
 
-        // 7) Loại trùng & loại item thiếu id
+        // 7) unique theo id
         const unique = Array.from(
           new Map(details.filter((d) => d?.id).map((p) => [p.id, p])).values()
         );
 
         setRelated(unique);
 
-        // 8) Dispatch impression 1 lần theo danh sách id
+        // 8) impression
         const idsKey = unique.map((p) => p.id).join(',');
         if (idsKey && idsKey !== lastImpressionIdsRef.current) {
           lastImpressionIdsRef.current = idsKey;

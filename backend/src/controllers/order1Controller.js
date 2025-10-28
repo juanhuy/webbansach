@@ -686,39 +686,73 @@ const updateStatus = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Failed to update order status', error: error.message });
   }
 };
-
 const getOrderItems = async (req, res) => {
   try {
-    const { orderId } = req.params;
-    const orderItems = await order_item.findAll({
+    // Chấp nhận :orderId hoặc :id cho linh hoạt
+    const raw = req.params.orderId ?? req.params.id ?? '';
+    const orderId = Number(raw);
+    if (!Number.isFinite(orderId)) {
+      return res.status(400).json({ success: false, message: 'INVALID_ORDER_ID' });
+    }
+
+    // (tùy) kiểm tra order có tồn tại để trả [] thay vì 404
+    const existed = await order.findByPk(orderId, { attributes: ['order_id'] });
+    if (!existed) {
+      return res.status(200).json({ success: true, items: [] });
+    }
+
+    const rows = await order_item.findAll({
       where: { order_id: orderId },
+      attributes: ['order_item_id', 'order_id', 'inventory_id', 'quantity'], // tránh ambiguous
       include: [
         {
           model: product_inventory,
-          as: 'inventory',
-          include: [{ model: product, as: 'product', attributes: ['product_id', 'name', 'small_image'] }],
+          as: 'inventory', // PHẢI trùng với association
+          attributes: ['inventory_id', 'product_id', 'size', 'price', 'quantity'],
+          include: [
+            {
+              model: product,
+              as: 'product', // PHẢI trùng với association
+              attributes: ['product_id', 'name', 'small_image', 'sku'],
+            },
+          ],
+          required: true, // bắt buộc có inventory; nếu muốn “left join” thì đặt false
         },
       ],
+      order: [['order_item_id', 'DESC']],
     });
 
-    if (!orderItems.length) {
-      return res.status(404).json({ success: false, message: 'No items found for this order' });
+    // Trả [] thay vì 404 để FE dễ xử lý
+    if (!rows.length) {
+      return res.status(200).json({ success: true, items: [] });
     }
 
-    const formattedItems = orderItems.map((item) => ({
-      product_id: item.inventory.product.product_id,
-      name: item.inventory.product.name,
-      image: item.inventory.product.small_image ? [item.inventory.product.small_image] : [],
-      price: ensureNumber(item.inventory.price),
-      quantity: ensureNumber(item.quantity, 1),
-      size: item.inventory.size,
-      order_item_id: item.order_item_id,
-    }));
+    const items = rows.map((it) => {
+      const inv = it.inventory;
+      const prod = inv?.product;
+      return {
+        order_item_id: it.order_item_id,
+        product_id: prod?.product_id ?? inv?.product_id,
+        name: prod?.name ?? `Product ${inv?.product_id ?? 'N/A'}`,
+        image: prod?.small_image ? [prod.small_image] : [],
+        price: ensureNumber(inv?.price, 0),
+        quantity: ensureNumber(it.quantity, 1),
+        size: inv?.size ?? null,
+        inventory_id: it.inventory_id,
+      };
+    });
 
-    return res.status(200).json({ success: true, items: formattedItems });
-  } catch (error) {
-    logger.error('Error fetching order items:', error);
-    return res.status(500).json({ success: false, message: 'Failed to fetch order items', error: error.message });
+    return res.status(200).json({ success: true, items });
+  } catch (err) {
+    // log chi tiết SQL gốc để bắt “Unknown column/Alias”
+    logger.error('[getOrderItems] error', {
+      message: err.message,
+      name: err.name,
+      original: err.original?.sqlMessage || err.parent?.sqlMessage,
+      sql: err.sql || err.original?.sql,
+      stack: err.stack,
+    });
+    return res.status(500).json({ success: false, message: 'Failed to fetch order items', error: err.message });
   }
 };
 

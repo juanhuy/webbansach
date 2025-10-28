@@ -17,6 +17,35 @@ const ShopContextProvider = (props) => {
     []
   );
 
+  // 🔧 NEW: base cho tài nguyên tĩnh (ảnh)
+  const assetBase = useMemo(() => {
+    if (!backendUrl) return "";
+    try {
+      const u = new URL(backendUrl);
+      // Loại bỏ mọi path (/api) → chỉ giữ origin
+      return `${u.origin}/uploads/`;
+    } catch {
+      // Trường hợp backendUrl không phải absolute URL
+      return `${String(backendUrl).replace(/\/+$/, "")}/uploads/`;
+    }
+  }, [backendUrl]);
+
+  // 🔧 NEW: helper build URL ảnh an toàn
+  const buildAssetUrl = (p) => {
+    if (!p) return "";
+    const s = String(p).trim();
+
+    // Nếu đã là absolute URL thì giữ nguyên
+    if (/^https?:\/\//i.test(s)) return s;
+
+    // Bỏ slash đầu
+    let clean = s.replace(/^\/+/, "");
+    // Tránh double "uploads/"
+    clean = clean.replace(/^uploads\/+/i, "");
+
+    return `${assetBase}${clean}`;
+  };
+
   // ===== State =====
   const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
@@ -30,8 +59,8 @@ const ShopContextProvider = (props) => {
   const getAuthHeaders = (rawToken) => {
     const tok = rawToken || localStorage.getItem("token") || "";
     return {
-      token: tok, // tương thích middleware đọc 'token'
-      Authorization: tok ? `Bearer ${tok}` : undefined, // tương thích middleware đọc Bearer
+      token: tok,
+      Authorization: tok ? `Bearer ${tok}` : undefined,
     };
   };
 
@@ -41,23 +70,16 @@ const ShopContextProvider = (props) => {
   //            CART
   // =============================
   const addToCart = async (itemId, size) => {
-    // Nếu sản phẩm có size, Product.jsx sẽ truyền size; nếu không có size, có thể truyền null
     if (size === undefined) {
-      // Bảo thủ: bắt buộc truyền rõ ràng từ UI
       toast.error("Select Product Size");
       return;
     }
-
     if (!token) {
-      // Không toast ồn ào; điều hướng login là đủ
       navigate("/login");
       return;
     }
-
     try {
       const product = await fetchProductById(itemId);
-
-      // Nếu sản phẩm có inventory-theo-size, validate tồn kho theo size
       if (Array.isArray(product?.inventory) && product.inventory.length) {
         const inventoryItem = product.inventory.find((inv) => inv.size === size);
         if (!inventoryItem) {
@@ -81,8 +103,6 @@ const ShopContextProvider = (props) => {
         }
         return;
       }
-
-      // Nếu không có inventory theo size (hàng 1-size), backend của bạn có thể cần 1 inventory_id mặc định
       toast.error("This product is not configured with inventory/size.");
     } catch (error) {
       console.error("Error adding to cart:", error?.response?.data || error.message);
@@ -95,19 +115,16 @@ const ShopContextProvider = (props) => {
       toast.error("Out of Stock");
       return;
     }
-
     if (!token) {
       navigate("/login");
       return;
     }
-
     try {
       const res = await axios.put(
         `${backendUrl}/api/cart/update`,
         { cart_item_id, quantity },
         { headers: getAuthHeaders(token) }
       );
-
       if (res.data?.success) {
         await getUserCart(token);
       } else {
@@ -124,12 +141,10 @@ const ShopContextProvider = (props) => {
       navigate("/login");
       return;
     }
-
     try {
       const res = await axios.delete(`${backendUrl}/api/cart/${cart_item_id}`, {
         headers: getAuthHeaders(token),
       });
-
       if (res.data?.success) {
         toast.success("Product removed from cart");
         await getUserCart(token);
@@ -155,16 +170,13 @@ const ShopContextProvider = (props) => {
   const getUserCart = async (rawToken) => {
     const tok = rawToken || localStorage.getItem("token");
     if (!tok) {
-      // Không gọi backend khi chưa có token để tránh request thừa
       safeSetEmptyCart();
       return;
     }
-
     try {
       const res = await axios.get(`${backendUrl}/api/cart`, {
         headers: getAuthHeaders(tok),
       });
-
       if (res.data?.success) {
         setCartItems(res.data.cart || { session_id: null, items: [], total_price: 0 });
       } else {
@@ -174,7 +186,6 @@ const ShopContextProvider = (props) => {
     } catch (error) {
       const status = error?.response?.status;
       if (status === 401 || status === 403) {
-        // token sai/hết hạn → xoá token, giỏ rỗng, im lặng
         localStorage.removeItem("token");
         setToken(null);
         safeSetEmptyCart();
@@ -191,7 +202,6 @@ const ShopContextProvider = (props) => {
   // =============================
   const getProductsData = async () => {
     try {
-      // canonical: GET /api/products (đã có router alias /list nếu cần)
       const response = await axios.get(`${backendUrl}/api/products`);
       if (response.data?.success) {
         setProducts(response.data.products || []);
@@ -206,7 +216,6 @@ const ShopContextProvider = (props) => {
 
   const getBestSeller = async () => {
     try {
-      // canonical: GET /api/products/best-sellers
       const response = await axios.get(`${backendUrl}/api/products/best-sellers`);
       if (response.data?.success) {
         setBestSeller(response.data.products || []);
@@ -221,7 +230,6 @@ const ShopContextProvider = (props) => {
 
   const fetchProducts = async ({ page, limit, category, subCategory, search }) => {
     try {
-      // ánh xạ label -> id (nếu backend dùng id)
       let category_id;
       if (category && category.length > 0) {
         const categoryIds = [];
@@ -233,7 +241,6 @@ const ShopContextProvider = (props) => {
 
       const subCategoryParam = subCategory ? subCategory.join(",") : undefined;
 
-      // giữ alias filterProducts để tương thích (router đã có /filter & /filterProducts)
       const url = new URL(`${backendUrl}/api/products/filterProducts`);
       if (page) url.searchParams.set("page", page);
       if (limit) url.searchParams.set("limit", limit);
@@ -260,7 +267,6 @@ const ShopContextProvider = (props) => {
 
   const fetchProductById = async (productId) => {
     try {
-      // giữ alias /details/:id để tương thích (router đã có /:id và /details/:id)
       const res = await fetch(`${backendUrl}/api/products/${productId}`);
       const data = await res.json();
 
@@ -269,8 +275,6 @@ const ShopContextProvider = (props) => {
       }
 
       const product = data.product || {};
-
-      // images có thể là mảng string hoặc object {url}
       const images = Array.isArray(product.images)
         ? product.images
             .map((img) => (typeof img === "string" ? img : img?.url))
@@ -294,13 +298,13 @@ const ShopContextProvider = (props) => {
           quantity: item.quantity,
           available: item.available ?? (Number(item.quantity) > 0),
         })),
-        image: images,
+        image: images, // FE sẽ build URL bằng buildAssetUrl
         sizes: inv.map((item) => item.size).filter(Boolean),
         category: product.category?.name ?? product.category ?? product.category_id ?? null,
         subCategory: product.subCategory?.name ?? product.sub_category ?? product.sub_category_id ?? "",
         out_of_stock: !!(product.out_of_stock ?? product.is_out_of_stock),
         reviews_count: product.reviews_count ?? 0,
-        small_image: product.small_image ?? product.thumbnail,
+        small_image: product.small_image ?? product.thumbnail, // FE sẽ build URL
         price: product.price ?? null,
       };
     } catch (error) {
@@ -325,7 +329,6 @@ const ShopContextProvider = (props) => {
     } else if (token) {
       getUserCart(token);
     } else {
-      // không có token -> cart rỗng, không gọi API để tránh lỗi/401
       safeSetEmptyCart();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -342,6 +345,10 @@ const ShopContextProvider = (props) => {
     currency,
     delivery_fee,
     backendUrl,
+
+    // 🔧 NEW: expose helpers ảnh
+    buildAssetUrl,
+    assetBase,
 
     // search ui state
     search,
