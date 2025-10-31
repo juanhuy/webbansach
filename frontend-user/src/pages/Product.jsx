@@ -3,7 +3,8 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ShopContext } from "../context/ShopContext";
 import RelatedProducts from "../components/RelatedProducts";
-import axios from "axios";
+// ❗ Dùng api instance thay cho axios thường
+import { api } from "../lib/api";
 import { toast } from "react-toastify";
 import "../styles/Product.css";
 
@@ -34,9 +35,11 @@ const Product = () => {
   const viewStartRef = useRef(null);
   const MIN_DWELL_MS = 800;
 
+  // ✔ Dùng api.post (tự gắn Authorization + withCredentials)
   const postEvent = async (payload) => {
     try {
-      await axios.post(`${backendUrl}/api/events`, payload, { withCredentials: true });
+      // baseURL đã là http://localhost:3000 trong api.js → chỉ cần path
+      await api.post(`/api/events`, payload);
     } catch {
       // không chặn UI
     }
@@ -168,12 +171,16 @@ const Product = () => {
   const loadReviews = async (signal) => {
     try {
       if (productId == null) return;
-      const url = new URL(`${backendUrl}/api/reviews/list`);
-      url.searchParams.set("product_id", productId);
-      url.searchParams.set("limit", "10");
-      url.searchParams.set("sort_by", "creation_at");
-      url.searchParams.set("sort_order", "DESC");
-      const { data } = await axios.get(url.toString(), { signal });
+      // ✔ Dùng api.get với params (không cần tự build URL thủ công)
+      const { data } = await api.get(`/api/reviews/list`, {
+        signal,
+        params: {
+          product_id: productId,
+          limit: 10,
+          sort_by: "creation_at",
+          sort_order: "DESC",
+        },
+      });
       setReviews(data?.success ? data.reviews || [] : []);
     } catch (e) {
       if (e?.name === "CanceledError") return;

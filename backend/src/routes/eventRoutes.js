@@ -25,7 +25,12 @@ function ensureSessionId(req, res) {
 const ALLOWED_TYPES = new Set(['view','detail','add_to_cart','purchase','wishlist','search_query','click_reco']);
 
 router.post('/', async (req, res) => {
-  try {
+  try { console.log(
+      '[events] auth peek -> req.user:',
+      req.user && { user_id: req.user.user_id },
+      'req.user_id:',
+      req.user_id
+    );
     const {
       event_type,
       product_id = null,

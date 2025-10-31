@@ -23,6 +23,12 @@ const getTableNameStr = (model) => {
   return model.name || 'review';
 };
 
+// Map tên field sort từ API -> tên cột thật trong DB
+const mapSortFieldToDb = (f) => (f === 'rate' ? 'rating' : f);
+
+/* =========================
+ * GET /api/reviews
+ * ========================= */
 exports.getReviews = async (req, res) => {
   try {
     const {
@@ -47,7 +53,7 @@ exports.getReviews = async (req, res) => {
       whereConditions.status = status;
     }
 
-    // rating 1..5
+    // rating 1..5 (model map 'rate' -> 'rating' bằng field, nên whereConditions.rate OK)
     if (rating !== 'all') {
       const r = Number(rating);
       if (Number.isInteger(r) && r >= 1 && r <= 5) {
@@ -73,16 +79,17 @@ exports.getReviews = async (req, res) => {
       productWhere.name = { [Op.like]: `%${productFilter}%` };
     }
 
-    // ORDER BY: qualify với tên bảng string
+    // ORDER BY
     const reviewTableName = getTableNameStr(review);
     const validSortFields = ['creation_at', 'rate', 'status'];
     const sortField = validSortFields.includes(sort_by) ? sort_by : 'creation_at';
     const sortDirection = (sort_order || 'DESC').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+    const dbSortCol = mapSortFieldToDb(sortField); // 🔑 rate -> rating
     const orderClause = [
-      [Sequelize.literal(`\`${reviewTableName}\`.\`${sortField}\``), sortDirection],
+      [Sequelize.literal(`\`${reviewTableName}\`.\`${dbSortCol}\``), sortDirection],
     ];
 
-    // COUNT: dùng distinct + col = PK (không qualify để tránh [object Object])
+    // COUNT
     const primaryKey = review.primaryKeyField || 'review_id';
     const totalCount = await review.count({
       where: whereConditions,
@@ -102,7 +109,7 @@ exports.getReviews = async (req, res) => {
         },
       ],
       distinct: true,
-      col: primaryKey, // KHÔNG qualify
+      col: primaryKey,
       subQuery: false,
     });
 
@@ -113,7 +120,7 @@ exports.getReviews = async (req, res) => {
         'review_id',
         'user_id',
         'product_id',
-        'rate',
+        'rate',        // alias field -> DB cột 'rating'
         'content',
         'status',
         'creation_at',
@@ -160,6 +167,9 @@ exports.getReviews = async (req, res) => {
   }
 };
 
+/* =========================
+ * GET /api/reviews/:id
+ * ========================= */
 exports.getReviewById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -195,6 +205,9 @@ exports.getReviewById = async (req, res) => {
   }
 };
 
+/* =========================
+ * PATCH /api/reviews/:id/status
+ * ========================= */
 exports.updateReviewStatus = async (req, res) => {
   const transaction = await sequelize.transaction();
   try {
@@ -267,24 +280,33 @@ exports.updateReviewStatus = async (req, res) => {
   }
 };
 
+/* =========================
+ * GET /api/reviews/statistics
+ * ========================= */
 exports.getReviewStatistics = async (_req, res) => {
   try {
+    // Đếm theo status
     const statusCounts = await review.findAll({
       attributes: ['status', [Sequelize.fn('count', Sequelize.col('review_id')), 'count']],
       group: ['status'],
     });
 
+    // Đếm theo rating thật trong DB, alias về 'rate' cho output cũ
     const ratingCounts = await review.findAll({
-      attributes: ['rate', [Sequelize.fn('count', Sequelize.col('review_id')), 'count']],
-      group: ['rate'],
-      order: [['rate', 'DESC']],
+      attributes: [
+        [Sequelize.col('rating'), 'rate'], // 🔑 dùng cột thật
+        [Sequelize.fn('count', Sequelize.col('review_id')), 'count'],
+      ],
+      group: [Sequelize.col('rating')],
+      order: [[Sequelize.col('rating'), 'DESC']],
     });
 
+    // Top products: avg rating dùng cột thật
     const topProducts = await review.findAll({
       attributes: [
         'product_id',
         [Sequelize.fn('count', Sequelize.col('review_id')), 'review_count'],
-        [Sequelize.fn('avg', Sequelize.col('rate')), 'average_rating'],
+        [Sequelize.fn('avg', Sequelize.col('rating')), 'average_rating'],
       ],
       include: [{ model: product, as: 'product', attributes: ['name', 'sku', 'small_image'] }],
       group: ['product_id'],
@@ -300,7 +322,7 @@ exports.getReviewStatistics = async (_req, res) => {
           return acc;
         }, {}),
         ratingCounts: ratingCounts.map((item) => ({
-          rating: item.rate,
+          rating: item.get('rate'), // alias 'rate'
           count: parseInt(item.get('count'), 10),
         })),
         topProducts: topProducts.map((item) => ({
@@ -323,6 +345,9 @@ exports.getReviewStatistics = async (_req, res) => {
   }
 };
 
+/* =========================
+ * DELETE /api/reviews/:id
+ * ========================= */
 exports.deleteReview = async (req, res) => {
   const transaction = await sequelize.transaction();
   try {
@@ -363,6 +388,9 @@ exports.deleteReview = async (req, res) => {
   }
 };
 
+/* =========================
+ * GET /api/reviews/user
+ * ========================= */
 exports.getUserReviews = async (req, res) => {
   try {
     const {
@@ -383,7 +411,7 @@ exports.getUserReviews = async (req, res) => {
     if (rating !== 'all') {
       const r = Number(rating);
       if (Number.isInteger(r) && r >= 1 && r <= 5) {
-        whereConditions.rate = r;
+        whereConditions.rate = r; // map -> 'rating'
       }
     }
 
@@ -399,12 +427,14 @@ exports.getUserReviews = async (req, res) => {
       whereConditions.product_id = pid;
     }
 
+    // ORDER BY
     const reviewTableName = getTableNameStr(review);
     const validSortFields = ['creation_at', 'rate', 'status'];
     const sortField = validSortFields.includes(sort_by) ? sort_by : 'creation_at';
     const sortDirection = (sort_order || 'DESC').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+    const dbSortCol = mapSortFieldToDb(sortField); // 🔑 rate -> rating
     const orderClause = [
-      [Sequelize.literal(`\`${reviewTableName}\`.\`${sortField}\``), sortDirection],
+      [Sequelize.literal(`\`${reviewTableName}\`.\`${dbSortCol}\``), sortDirection],
     ];
 
     const total = await review.count({ where: whereConditions });
@@ -415,7 +445,7 @@ exports.getUserReviews = async (req, res) => {
         'review_id',
         'user_id',
         'product_id',
-        'rate',
+        'rate',       // alias field -> DB cột 'rating'
         'content',
         'status',
         'creation_at',
@@ -446,15 +476,18 @@ exports.getUserReviews = async (req, res) => {
   }
 };
 
+/* =========================
+ * POST /api/reviews/add
+ * ========================= */
 exports.addReview = async (req, res) => {
   try {
     const userId = req.user_id; // từ middleware
-    const { product_id, rate, status, content, order_item_id } = req.body;
+    const { product_id, rate, status, content, order_item_id, inventory_id } = req.body;
 
-    if (!product_id || !rate || !order_item_id) {
+    if (!product_id || !rate /* order_item_id có thể NULL nếu bạn muốn */) {
       return res.status(400).json({
         success: false,
-        message: 'Product ID, rating, and order item ID are required',
+        message: 'Product ID and rating are required',
       });
     }
 
@@ -467,22 +500,25 @@ exports.addReview = async (req, res) => {
     }
 
     // Kiểm tra đã review order_item này chưa (cho user hiện tại)
-    const existing = await review.findOne({
-      where: { order_item_id, user_id: userId },
-    });
-    if (existing) {
-      return res.status(400).json({
-        success: false,
-        message: 'You have already reviewed this item',
+    if (order_item_id) {
+      const existing = await review.findOne({
+        where: { order_item_id, user_id: userId },
       });
+      if (existing) {
+        return res.status(400).json({
+          success: false,
+          message: 'You have already reviewed this item',
+        });
+      }
     }
 
     const newReview = await review.create({
       user_id: userId,
       product_id,
-      rate: r,
+      rate: r,                 // map -> DB cột 'rating'
       content,
-      order_item_id,
+      order_item_id: order_item_id ?? null,
+      inventory_id: inventory_id ?? null,
       status: status || 'pending',
     });
 
@@ -501,6 +537,9 @@ exports.addReview = async (req, res) => {
   }
 };
 
+/* =========================
+ * GET /api/reviews/check/:orderItemId
+ * ========================= */
 exports.checkReviewExists = async (req, res) => {
   try {
     const { orderItemId } = req.params;

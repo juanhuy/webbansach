@@ -7,11 +7,20 @@ const { users, roles, user_role } = require('../models/mysql');
 const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key';
 
 const extractToken = (req) => {
+  // ƯU TIÊN: Authorization: Bearer <jwt>
   const bearer = req.headers?.authorization;
   if (bearer && typeof bearer === 'string' && bearer.startsWith('Bearer ')) {
     return bearer.slice(7);
   }
-  return req.headers?.token;
+  // PHỤ: custom header 'token'
+  if (req.headers?.token && typeof req.headers.token === 'string') {
+    return req.headers.token;
+  }
+  // COOKIE: 'token' (nếu bạn đăng nhập bằng cookie JWT)
+  if (req.cookies?.token && typeof req.cookies.token === 'string') {
+    return req.cookies.token;
+  }
+  return null;
 };
 
 const fetchUserAndRoles = async (userId) => {
@@ -21,7 +30,7 @@ const fetchUserAndRoles = async (userId) => {
   const urs = await user_role.findAll({ where: { user_id: user.user_id } });
   const roleIds = urs.map((ur) => ur.role_id);
   const roleList = roleIds.length
-    ? await roles.findAll({ where: { role_id: { [Op.in]: roleIds } } }) // ✅ dùng Op.in
+    ? await roles.findAll({ where: { role_id: { [Op.in]: roleIds } } })
     : [];
   const roleNames = roleList.map((r) => r.role_name);
 
@@ -34,7 +43,7 @@ const unauthorized = (res, code = 'UNAUTHORIZED', message = 'Unauthorized') =>
 const forbidden = (res, code = 'FORBIDDEN', message = 'Forbidden') =>
   res.status(403).json({ success: false, code, message });
 
-// ===== Core: auth (verify JWT, attach req.userInfo) =====
+// ===== AUTH CỨNG: bắt buộc có token hợp lệ, sai là 401
 const auth = async (req, res, next) => {
   try {
     const token = extractToken(req);
@@ -48,7 +57,7 @@ const auth = async (req, res, next) => {
       return unauthorized(res, code, 'Invalid or expired token');
     }
 
-    const userId = decoded.user_id || decoded.id;
+    const userId = decoded.user_id || decoded.id || decoded.sub;
     if (!userId) return unauthorized(res, 'TOKEN_PAYLOAD_INVALID', 'Invalid token payload');
 
     const { user, roleNames, roleList } = await fetchUserAndRoles(userId);
@@ -56,15 +65,46 @@ const auth = async (req, res, next) => {
     if (user.status && user.status !== 'active')
       return unauthorized(res, 'USER_INACTIVE', 'User is inactive');
 
-    req.user = user;
-    req.user_id = user.user_id;
+    req.user = user;            // gắn toàn bộ bản ghi user (Sequelize)
+    req.user_id = user.user_id; // tiện lợi cho các route
     req.roles = roleList;
     req.roleNames = roleNames;
 
     return next();
-  } catch (err) {
+  } catch (_err) {
     return unauthorized(res, 'AUTH_ERROR', 'Auth error');
   }
+};
+
+// ===== AUTH MỀM: cố gắng gắn req.user nhưng KHÔNG BAO GIỜ 401
+const optionalAuth = async (req, _res, next) => {
+  try {
+    const token = extractToken(req);
+    if (!token) return next();
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, JWT_SECRET);
+    } catch (_e) {
+      // Token hỏng/hết hạn => bỏ qua để không chặn request
+      return next();
+    }
+
+    const userId = decoded.user_id || decoded.id || decoded.sub;
+    if (!userId) return next();
+
+    const { user, roleNames, roleList } = await fetchUserAndRoles(userId);
+    if (!user) return next();
+    if (user.status && user.status !== 'active') return next();
+
+    req.user = user;
+    req.user_id = user.user_id;
+    req.roles = roleList;
+    req.roleNames = roleNames;
+  } catch (_err) {
+    // nuốt lỗi để luôn cho qua
+  }
+  return next();
 };
 
 // ===== Role guards =====
@@ -104,11 +144,12 @@ const adminAuth = (req, res, next) => {
 };
 
 module.exports = {
-  auth,
+  auth,             // dùng cho route cần bảo vệ cứng
+  optionalAuth,     // dùng cho /api/events để không 401
   requireRole,
   adminOnly,
   customerOnly,
   customerOrAdminAuth,
   customerAuth,
-  adminAuth, // ✅ để router destructuring { adminAuth }
+  adminAuth,
 };
