@@ -68,14 +68,15 @@ router.post('/reload', async (req, res) => {
 });
 
 // (2) Gợi ý cá nhân hóa theo user_embedding
+// (2) Gợi ý cá nhân hóa theo user_embedding
 router.get('/for-user/:userId', async (req, res) => {
   const userId = Number(req.params.userId);
+  if (!Number.isFinite(userId)) {
+    return res.status(400).json({ success: false, error: 'invalid userId' });
+  }
+
   try {
     await ensureIndex();
-
-    if (!Number.isFinite(userId)) {
-      return res.status(400).json({ success: false, error: 'invalid userId' });
-    }
     const limit = parseLimit(req.query.limit);
 
     const db = await mysql.createConnection({
@@ -86,54 +87,70 @@ router.get('/for-user/:userId', async (req, res) => {
       database: process.env.MYSQL_DATABASE,
     });
 
-    const [rows] = await db.execute(
-      'SELECT dim, vec FROM user_embedding WHERE user_id=?',
-      [userId]
-    );
+    try {
+      // Lấy user embedding
+      const [rows] = await db.execute(
+        'SELECT dim, vec FROM user_embedding WHERE user_id = ?',
+        [userId]
+      );
 
-    if (!rows.length) {
+      if (!rows.length) {
+        return res.json({
+          success: true,
+          items: [],
+          message: 'no user_embedding yet — fallback to similar/trending',
+        });
+      }
+
+      const dim = Number(rows[0].dim);
+      const uvec = blobToF32(rows[0].vec);
+      if (!uvec || (dim && uvec.length !== dim)) {
+        return res.json({
+          success: true,
+          items: [],
+          message: 'user embedding corrupted or dim mismatch',
+        });
+      }
+
+      // ✅ Exclude sản phẩm đã mua: JOIN qua product_inventory để lấy product_id
+      const [bought] = await db.execute(
+        `SELECT DISTINCT pi.product_id
+         FROM order_item oi
+         JOIN \`order\` o ON o.order_id = oi.order_id
+         JOIN product_inventory pi ON pi.inventory_id = oi.inventory_id
+         WHERE o.user_id = ? AND o.status = 'delivered'`,
+        [userId]
+      );
+      const exclude = new Set(
+        (bought || []).map(r => Number(r.product_id)).filter(Number.isFinite)
+      );
+
+      // Lấy index sản phẩm trong RAM
+      const { PRODUCT_INDEX, DIM: INDEX_DIM } = getProductIndex();
+      if (!Array.isArray(PRODUCT_INDEX) || PRODUCT_INDEX.length === 0) {
+        return res.json({ success: true, items: [], message: 'product index is empty' });
+      }
+
+      // ✅ Guard dim mismatch để dễ debug
+      if (uvec.length !== INDEX_DIM) {
+        return res.json({
+          success: false,
+          items: [],
+          message: `dim mismatch: user=${uvec.length} index=${INDEX_DIM}`,
+        });
+      }
+
+      // TopK theo cosine
+      const recs = topK(uvec, PRODUCT_INDEX, limit, exclude); // [{id, score}]
+      return res.json({ success: true, items: recs });
+    } finally {
       await db.end();
-      return res.json({
-        success: true,
-        items: [],
-        message: 'no user_embedding yet — fallback to similar/trending'
-      });
     }
-
-    const dim = Number(rows[0].dim);
-    const uvec = blobToF32(rows[0].vec);
-    if (!uvec || (dim && uvec.length !== dim)) {
-      await db.end();
-      return res.json({
-        success: true,
-        items: [],
-        message: 'user embedding corrupted or dim mismatch'
-      });
-    }
-
-    // (tuỳ chọn) loại trừ SP đã mua (delivered)
-    const [bought] = await db.execute(
-      `SELECT DISTINCT oi.product_id
-       FROM order_item oi
-       JOIN \`order\` o ON o.order_id = oi.order_id
-       WHERE o.user_id = ? AND o.status = 'delivered'`,
-      [userId]
-    );
-    await db.end();
-
-    const exclude = new Set((bought || []).map(r => Number(r.product_id)).filter(Number.isFinite));
-
-    const { PRODUCT_INDEX } = getProductIndex();
-    if (!Array.isArray(PRODUCT_INDEX) || PRODUCT_INDEX.length === 0) {
-      return res.json({ success: true, items: [], message: 'product index is empty' });
-    }
-
-    const recs = topK(uvec, PRODUCT_INDEX, limit, exclude); // [{id, score}]
-    return res.json({ success: true, items: recs });
   } catch (e) {
     console.error('[recommend/for-user] error:', e);
     return res.status(500).json({ success: false, error: e.message });
   }
 });
+
 
 module.exports = router;
