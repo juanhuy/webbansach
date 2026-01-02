@@ -7,11 +7,15 @@ const morgan = require('morgan');
 const path = require('path');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
+const session = require('express-session'); // Import session
 
 const { errorHandler } = require('./middlewares/errorHandler');
 const logger = require('./utils/logger');
 const { sequelize } = require('./models/mysql');
-const { auth, optionalAuth } = require('./middlewares/auth'); // ⬅️ dùng thêm optionalAuth
+const { auth, optionalAuth } = require('./middlewares/auth');
+
+// <--- MỚI: Import cấu hình Passport (File bạn tạo ở bước trước)
+const passport = require('./config/passport'); 
 
 const app = express();
 console.log('[DB]', sequelize.config.host, sequelize.config.database);
@@ -24,15 +28,32 @@ const allowedOrigins = (process.env.FRONTEND_ORIGINS || '')
 
 if (allowedOrigins.length === 0) {
   allowedOrigins.push(
-    'http://localhost:5000',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5000', 
     'http://127.0.0.1:5000',
-    'http://localhost:5173',
+    'http://localhost:5173', 
     'http://127.0.0.1:5173'
+    
   );
 }
-
 // ---------- Core middlewares ----------
 app.use(cookieParser());
+
+// <--- MỚI: Cấu hình Session & Passport (Đặt sau cookieParser, trước Routes) ---
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'secret_key_tam_thoi', // Nên lưu trong .env
+  resave: false,
+  saveUninitialized: false,
+  cookie: { 
+    secure: process.env.NODE_ENV === 'production', // True nếu deploy HTTPS
+    maxAge: 24 * 60 * 60 * 1000 // 1 ngày
+  }
+}));
+
+app.use(passport.initialize());
+app.use(passport.session());
+// --------------------------------------------------------------------------
 
 // CORS cho API
 app.use(
@@ -107,6 +128,7 @@ app.use('/api/users/login', loginLimiter);
 app.use('/api/users/admin', loginLimiter);
 
 // ---------- API Routes ----------
+app.use('/api/auth', require('./routes/googleAuth')); // <--- MỚI: Route xử lý login Google
 app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/products', require('./routes/productRoutes'));
 app.use('/api/categories', require('./routes/categoryRoutes'));
@@ -123,8 +145,8 @@ app.use('/api/kol-stats', require('./routes/KolRoutes/kolStatsRoutes'));
 app.use('/api/kol-report', require('./routes/KolRoutes/kolReportRoutes'));
 app.use('/api/cart', require('./routes/cartRoutes'));
 app.use('/api/recommend', require('./routes/recommend'));
-
-// ❗ Quan trọng: cho phép ẩn danh ở /api/events (không 401)
+app.use('/api/chat', require('./routes/chatRoutes'));
+//  Quan trọng: cho phép ẩn danh ở /api/events (không 401)
 app.use('/api/events', optionalAuth, require('./routes/eventRoutes'));
 
 app.use('/api/order1', require('./routes/order1Routes'));
@@ -137,9 +159,14 @@ app.use((req, res) => {
 
 // ---------- Error handler ----------
 app.use(errorHandler);
-
+if (process.env.NODE_ENV !== 'test') {
+  try {
+    // Giả sử bạn để file scheduler tại: src/cron/scheduler.js
+    // Vì app.js đang gọi routes bằng './routes/...', nên ta gọi cron bằng './cron/...'
+    require('./cron/scheduler'); 
+    console.log('[App]  Scheduler system started');
+  } catch (err) {
+    console.warn('[App]  Could not load Scheduler (Check file path src/cron/scheduler.js):', err.message);
+  }
+}
 module.exports = app;
-
-// Nếu chạy trực tiếp:
-// const PORT = process.env.PORT || 5000;
-// app.listen(PORT, () => console.log(`Server started on ${PORT}`));

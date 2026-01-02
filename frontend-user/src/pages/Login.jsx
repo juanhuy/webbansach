@@ -1,7 +1,6 @@
-// src/pages/Login.jsx
 import React, { useContext, useEffect, useState } from 'react';
 import { ShopContext } from '../context/ShopContext';
-import { api, setAuthToken } from '../lib/api'; // ✅ dùng axios instance + setter token
+import { api, setAuthToken } from '../lib/api'; 
 import { toast } from 'react-toastify';
 import '../styles/Login.css';
 
@@ -14,6 +13,13 @@ const Login = () => {
   const [phoneNum, setPhoneNum]   = useState('');
   const [email, setEmail]         = useState('');
   const [password, setPassword]   = useState('');
+
+  // Hàm xử lý khi bấm nút Google
+  const handleGoogleLogin = () => {
+    // Chuyển hướng trình duyệt đến endpoint OAuth ở Backend
+    // Link này khớp với cấu hình trong app.js: app.use('/api/auth', ...)
+    window.location.href = 'http://localhost:3000/api/auth/google';
+  };
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
@@ -28,7 +34,6 @@ const Login = () => {
         });
         if (data.success) {
           toast.success('Registration successful! Please login.');
-          localStorage.setItem('user_id', data.user.id);
           setCurrentState('Login');
           setFirstName(''); setLastName(''); setPhoneNum('');
           setEmail(''); setPassword('');
@@ -38,12 +43,10 @@ const Login = () => {
       } else {
         const { data } = await api.post('/api/users/login', { email, password });
         if (data.success) {
-          // ✅ Lưu token vào context + api interceptor + localStorage
           setToken(data.token);
           setAuthToken(data.token);
           localStorage.setItem('token', data.token);
           localStorage.setItem('user_id', data.user.id);
-
           toast.success('Login successfully');
           navigate('/');
         } else {
@@ -52,7 +55,6 @@ const Login = () => {
       }
     } catch (error) {
       const msg = error?.response?.data?.message || error.message || 'Request error';
-      console.log(error);
       toast.error(msg);
     }
   };
@@ -72,7 +74,7 @@ const Login = () => {
         <>
           <input onChange={(e) => setFirstName(e.target.value)} value={firstName} type="text" className="login-input" placeholder="First Name" required />
           <input onChange={(e) => setLastName(e.target.value)}  value={lastName}  type="text" className="login-input" placeholder="Last Name" required />
-          <input onChange={(e) => setPhoneNum(e.target.value)}  value={phoneNum}  type="tel"  className="login-input" placeholder="Phone Number" required />
+          <input onChange={(e) => setPhoneNum(e.target.value)}  value={phoneNum}  type="tel"   className="login-input" placeholder="Phone Number" required />
         </>
       )}
 
@@ -86,9 +88,25 @@ const Login = () => {
           : <p onClick={() => setCurrentState('Login')}>Login Here</p>}
       </div>
 
-      <button className="login-btn">
+      <button className="login-btn" type="submit">
         {currentState === 'Login' ? 'Sign In' : 'Sign Up'}
       </button>
+
+      {/* Nút Đăng nhập Google */}
+      <div className="google-login-container">
+        <p className="or-divider"><span>OR</span></p>
+        <button 
+          type="button" 
+          onClick={handleGoogleLogin} 
+          className="google-btn"
+        >
+          <img 
+            src="https://cdn1.iconfinder.com/data/icons/google-s-logo/150/Google_Icons-09-512.png" 
+            alt="google icon" 
+          />
+          Continue with Google
+        </button>
+      </div>
     </form>
   );
 };

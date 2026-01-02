@@ -10,7 +10,7 @@ const {
   addReview,
   checkReviewExists,
 } = require('../controllers/reviewController');
-const { adminAuth, customerAuth } = require('../middlewares/auth'); // ✅ import đúng
+const { adminAuth, customerAuth } = require('../middlewares/auth'); 
 
 const router = express.Router();
 
@@ -26,7 +26,7 @@ router.get('/list', getUserReviews);
 // Customer cần đăng nhập
 router.post('/add', customerAuth, addReview);
 
-// ⚠️ ĐẶT TRƯỚC /:id để không bị nuốt
+//  ĐẶT TRƯỚC /:id để không bị nuốt
 router.get('/check-review/:orderItemId(\\d+)', customerAuth, checkReviewExists);
 
 // Cuối cùng mới là param id

@@ -28,7 +28,7 @@ export default function Home() {
   return (
     <div>
       <Hero />
-      <RecoForUser userId={userId} limit={12} />
+      <RecoForUser userId={userId} limit={6} />
       <LatestCollection />
       <BestSeller />
       <OurPolicy />

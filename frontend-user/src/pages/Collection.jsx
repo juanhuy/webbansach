@@ -3,7 +3,7 @@ import { ShopContext } from '../context/ShopContext';
 import { assets } from '../assets/assets';
 import Title from '../components/Title';
 import ProductItem from '../components/ProductItem';
-import '../styles/Collection.css';   // 👉 import CSS
+import '../styles/Collection.css';  
 
 const Collection = () => {
   const { search, showSearch, fetchProducts } = useContext(ShopContext);

@@ -16,6 +16,8 @@ import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Verify from './pages/Verify'
 import MyProfile from './pages/MyProfile'
+import Chatbot from './components/Chatbot';
+import OauthSuccess from './pages/OauthSuccess';
 const App = () => {
   return (
     <div className='page-container'>
@@ -34,7 +36,9 @@ const App = () => {
         <Route path='/orders' element={<Orders />} />
         <Route path='/verify' element={<Verify />} />
         <Route path='/myprofile' element={<MyProfile/>}/>
+        <Route path="/oauth-success" element={<OauthSuccess />} />
       </Routes>
+      <Chatbot />
       <Footer />
     </div>
   )

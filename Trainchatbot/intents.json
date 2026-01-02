@@ -1,0 +1,244 @@
+{
+  "intents": [
+    {
+      "tag": "greet",
+      "patterns": [
+        "Xin chào", "Chào shop", "Hello shop", "Hi shop", "Shop ơi", "Ad ơi", 
+        "Có ai trực page không", "Alo", "Hế lô", "Hi", "Chào admin", 
+        "Shop có đó không", "Tư vấn giúp mình với", "Mình cần hỗ trợ", 
+        "Ê shop", "Có ai không", "Hello", "Xin chào shop quần áo", 
+        "Chào bạn", "2222", "Hi ad", "Lô shop", "Chào đằng ấy", 
+        "Shop ơi check inbox", "Rep tin nhắn shop ơi", "chao shop", 
+        "hi sop", "hello", "co ai o do khong", "alo shop", "tu van minh voi", 
+        "shop oi", "ad oi", "chào", "hi", "alo alo", "shop online chưa", 
+        "mình muốn hỏi chút", "cần tư vấn gấp", "chấm", ".", "xin chao", 
+        "chao xop", "shop ngủ chưa", "dậy bán hàng shop ơi", 
+        "chào buổi sáng", "chào buổi tối"
+      ],
+      "responses": [
+        "Chào bạn! Shop GenZ xin nghe ạ <3",
+        "Hi bạn, mình có thể giúp gì cho bạn nè?",
+        "Dạ chào bạn, bạn cần tư vấn mẫu nào cứ gửi ảnh cho shop nhé!",
+        "Hello bạn yêu, shop đây ạ!"
+      ]
+    },
+    {
+      "tag": "ask_price",
+      "patterns": [
+        "Giá bao nhiêu", "Cái này bao tiền", "Bao nhiêu tiền", "Xin giá", 
+        "Cho xin cái giá", "Giá sao shop", "Món này giá thế nào", "Áo này nhiêu", 
+        "Quần này nhiêu", "Bn tiền", "Bn shop", "Nhiêu á shop", "Giá rổ thế nào", 
+        "Mắc không shop", "Có đắt không", "Giá mềm không", "Ib giá", "Check giá", 
+        "Báo giá giúp mình", "Cái này giá công khai hay inbox", "Xin giá em này", 
+        "Cho giá đi", "Này bán sao", "Bao tien", "Gia bao nhieu", "Xin gia", 
+        "Nhieu tien", "bn", "bn z shop", "cái này bn", "cho xin gia", 
+        "ib gia nhe", "giá nhiu", "bao nhiu", "xin 500k giá", "con nay gia sao", 
+        "báo giá gấp", "giá", "xin giá đẹp", "mua nhiều có giảm giá ko", 
+        "giá chuẩn bao nhiêu", "cái hình số 2 giá nhiêu", "bộ này bao tiền", 
+        "nhiêu k", "giá yêu thương ko", "Giá bao nhiêu vậy shop", 
+        "Sản phẩm này bao nhiêu tiền", "Cho mình xin giá mẫu này", 
+        "Báo giá giúp mình với", "Cái này giá thế nào ạ", "Xin giá cụ thể", 
+        "Váy này giá công khai hay inbox vậy", "Giá", "Nhiêu", "Giá sao", 
+        "nhieu k", "cho xin cai gia", "check ib bao gia", "giá rổ tn", "gia nhiu",
+        "Rổ giá thế nào", "Giá rổ sao", "Có mắc không", "Đắt không shop", 
+        "Giá hạt dẻ không", "Giá mềm không", "Giá yêu thương không", "Nhiêu lúa", 
+        "Nhiêu xèng", "Đau ví không shop", "Giá sinh viên không", 
+        "Áo thun trắng giá nhiêu", "Quần jean này bao tiền", "Set đồ trong ảnh giá sao", 
+        "Mẫu hoodie này giá bn", "Đầm này đắt ko", "Cái hình số 2 giá gì", 
+        "Full set bao nhiêu", "Giá sale bao nhiêu", "Mẫu này đang giảm giá còn bao nhiêu", 
+        "Giá gốc bao nhiêu", "Mua 2 cái giá sao", "Giá sỉ thế nào", "Lấy sỉ giá sao"
+      ],
+      "responses": [
+        "Dạ mẫu này giá cực yêu thương ạ. Bạn chờ xíu shop check giá chính xác nhé!",
+        "Sản phẩm này đang có giá ưu đãi. Bạn muốn lấy size nào ạ?",
+        "Dạ giá sản phẩm tùy thuộc vào mẫu. Bạn gửi ảnh cụ thể để shop báo giá chuẩn nha!"
+      ]
+    },
+    {
+      "tag": "ask_max_price",
+      "patterns": [
+        "Sản phẩm nào đắt nhất", "Cái nào mắc nhất shop", "Món nào giá cao nhất", 
+        "Hàng xịn nhất bao nhiêu tiền", "Sản phẩm cao cấp nhất", 
+        "Cái nào nhiều tiền nhất", "top giá cao", "đắt nhất", "mắc nhất",
+        "cái nào xịn xò nhất", "hàng hiệu nhất", "đồ luxury", 
+        "cái nào giá chát nhất", "giá cao nhất", "max price",
+        "đắc nhất", "cái nào đắc tiền", "dac nhat", "mac nhat", "dat nhat",
+        "xịn nhất shop", "trùm cuối giá bao nhiêu", "món nào sang chảnh nhất"
+      ],
+      "responses": [
+        "Dạ đây là những mẫu 'trùm cuối' xịn xò và cao cấp nhất bên shop ạ:"
+      ]
+    },
+    {
+      "tag": "ask_min_price",
+      "patterns": [
+        "Cái nào rẻ nhất", "Có mẫu nào giá sinh viên không", "Món nào giá thấp nhất", 
+        "Rẻ nhất là bao nhiêu", "Đồ giá rẻ", "Giá bèo nhất", 
+        "Hạt dẻ nhất là mẫu nào", "top giá rẻ", "re nhat", "thap nhat",
+        "có cái nào rẻ rẻ không", "ít tiền nhất", "giá học sinh",
+        "hàng sale rẻ nhất", "rẻ bèo", "min price", "rẻ vãi",
+        "rẻ nhất shop", "giá mềm nhất", "ngon bổ rẻ"
+      ],
+      "responses": [
+        "Dạ shop có những mẫu giá cực hạt dẻ, phù hợp túi tiền đây ạ:"
+      ]
+    },
+    {
+      "tag": "list_products",
+      "patterns": [
+        "Shop bán những gì", "Có mặt hàng nào", "Cho xem danh mục sản phẩm", 
+        "Bên bạn kinh doanh gì", "Danh sách sản phẩm", "Có bán quần áo không", 
+        "Xem hàng", "List hàng", "sản phẩm mới", "hàng mới về",
+        "shop bán đồ gì", "có bán quần jean không", "có áo thun không",
+        "cho xem mẫu", "gửi ảnh mẫu đi", "mẫu mới", "bán gì dợ",
+        "bạn có những mặt hàng nào", "shop có gì đẹp không",
+        "có đồ nam không", "có đồ nữ không", "xem list", "show hàng đi",
+        "bán gì thế", "có váy không", "có quần đùi không"
+      ],
+      "responses": [
+        "Dạ shop chuyên các mặt hàng thời trang Trendy. Bạn tham khảo danh mục bên dưới nhé:"
+      ]
+    },
+    {
+      "tag": "check_stock",
+      "patterns": [
+         "Mẫu này còn hàng không", "còn không shop", "hết hàng chưa",
+         "còn size M không", "áo này còn màu đen không", "check giúp mình mẫu này",
+         "còn ko", "hết chưa", "check kho", "còn cái nào không",
+         "còn hàng ko", "hết màu này rồi à", "con hang k", "het roi a",
+         "khi nào restock", "bao giờ về thêm", "cháy hàng chưa",
+         "còn sẵn không", "có sẵn ko", "order hay có sẵn", "còn cái nào size L ko"
+      ],
+      "responses": [
+         "Dạ để mình kiểm tra kho ngay ạ..."
+      ]
+    },
+    {
+      "tag": "track_order",
+      "patterns": [
+        "Đơn hàng của tôi đâu", "Hàng đi đến đâu rồi", "Check vận đơn giúp mình", 
+        "Sao lâu nhận được hàng thế", "Kiểm tra đơn hàng", "đơn hàng đang ở đâu", 
+        "xem lịch trình đơn hàng", "bao giờ hàng tới nơi", "check đơn", 
+        "tra cứu đơn", "đơn hàng số 123 đi tới đâu rồi", "tra đơn", 
+        "sao chưa nhận được hàng", "hàng lạc đâu rồi", "kiểm tra hành trình",
+        "don hang dau", "hang ve chua", "lâu có hàng thế", "giao chưa shop"
+      ],
+      "responses": [
+        "Dạ bạn vui lòng nhắn **Mã Đơn Hàng** (dạng số) để shop kiểm tra hành trình đơn ngay ạ!"
+      ]
+    },
+    {
+      "tag": "check_size",
+      "patterns": [
+        "Có size L không", "Còn size M không", "Tư vấn size giúp mình", 
+        "Mình cao 1m6 nặng 50kg mặc size gì", "Size này form to hay nhỏ", 
+        "Có bảng size không", "Xin bảng size", "Cho mình xem size", 
+        "Size chuẩn không shop", "Có size cho người béo không", 
+        "Mình sợ mặc không vừa", "Sz gì vừa", "Fit size nào", 
+        "Check size giúp mình", "Còn size S ko", "Size XL còn không", 
+        "Mặc rộng hay ôm", "Form rộng không", "Co size L ko", "Tu van size", 
+        "Xin bang size", "1m7 60kg size gi", "co size xl khong", 
+        "form nay co to khong", "sz M vua ko", "check sz", "bảng size đâu", 
+        "size số thế nào", "tư vấn sz", "mặc sz gì đẹp", "sz S hay M", 
+        "có big size ko", "người gầy mặc size gì", "form unisex hay sao", 
+        "áo này dài bao nhiêu", "số đo 3 vòng thế nào", "quần dài bao nhiêu cm", 
+        "bụng to mặc vừa ko", "sz 29 hay 30", "check giùm size", "còn đủ size ko", 
+        "hết size chưa", "tư vấn e với", "e cao m50 mặc size nào"
+      ],
+      "responses": [
+        "Dạ shop có đủ size S, M, L, XL ạ. Bạn cho shop xin chiều cao cân nặng để shop tư vấn chuẩn size nha!",
+        "Form bên shop là form chuẩn ạ. Bạn nhắn chiều cao cân nặng shop chọn size giúp bạn nhé.",
+        "Dạ bạn tham khảo bảng size bên mình nhé. Hoặc để lại số đo shop tư vấn liền ạ."
+      ]
+    },
+    {
+      "tag": "shipping",
+      "patterns": [
+        "Phí ship bao nhiêu", "Ship về Hà Nội bao nhiêu", "Có freeship không", 
+        "Bao lâu nhận được hàng", "Khi nào giao hàng", "Ship nhanh không", 
+        "Phí vận chuyển thế nào", "Có ship COD không", "Tiền ship mắc không", 
+        "Gửi hàng chưa shop", "Bao lâu thì tới", "Ship tỉnh bao nhiêu", 
+        "Ship nội thành bao nhiêu", "Có hỗ trợ phí ship không", 
+        "Mua mấy cái thì freeship", "Phi ship bn", "Co freeship k", 
+        "Ship hcm bao lau", "Bao lau nhan duoc", "Phi van chuyen", 
+        "ship cod k", "freeship ko", "có fs ko", "xin mã freeship", 
+        "ship cao ko", "bao giờ nhận đc", "giao hàng lâu ko", 
+        "ship gấp được ko", "có ship hỏa tốc ko", "gửi grab được ko", 
+        "phí ship", "tiền ship", "ship tỉnh bn", "ship sg bao nhiêu", 
+        "bao lâu có hàng", "đợi ship lâu ko", "ship nhanh hay chậm", 
+        "freeship đơn bao nhiêu", "30k ship à", "ship đắt thế", 
+        "có miễn phí vận chuyển ko", "xem phí ship", "check phí ship", 
+        "giao hàng trong ngày ko"
+      ],
+      "responses": [
+        "Dạ phí ship nội thành là 20k, ngoại thành 30k ạ. Freeship cho đơn hàng trên 500k bạn nhé!",
+        "Thời gian giao hàng từ 2-4 ngày tùy khu vực ạ.",
+        "Bên mình có ship COD (nhận hàng thanh toán) toàn quốc nha bạn."
+      ]
+    },
+    {
+      "tag": "payment",
+      "patterns": [
+        "Thanh toán thế nào", "Có chuyển khoản được không", "Nhận hàng trả tiền được không", 
+        "Có quẹt thẻ không", "Cho xin số tài khoản", "Xin stk", "Ck hay cod", 
+        "Thanh toán khi nhận hàng à", "Chuyển khoản trước hay sau", 
+        "Có cần cọc không", "Phải đặt cọc không", "Thanh toan sao", 
+        "Co chuyen khoan dc k", "Nhan hang tra tien", "Xin so tai khoan", 
+        "Stk vietcombank", "Stk momo", "Có thanh toán momo ko", 
+        "Có zalopay ko", "ck dc ko", "cod hay ck", "trả tiền mặt dc ko", 
+        "quẹt thẻ tín dụng được ko", "cho stk", "gửi stk shop ơi", 
+        "hình thức thanh toán", "thanh toán online được ko", "trả góp ko", 
+        "mua trước trả sau được ko", "cọc bao nhiêu", "ship cod hay chuyển khoản", 
+        "cho mình stk", "thanh toán qua ví điện tử", "nhận hàng thanh toán đúng k", 
+        "được kiểm hàng rồi thanh toán k", "trả tiền sao", "tt ntn", 
+        "thanh toán", "cách thức mua hàng", "banking dc ko", "quét mã qr được ko"
+      ],
+      "responses": [
+        "Dạ bạn có thể thanh toán khi nhận hàng (COD) hoặc chuyển khoản ngân hàng đều được ạ.",
+        "Dạ shop nhận cả chuyển khoản và tiền mặt ạ. Nếu chuyển khoản shop sẽ freeship cho bạn nha!",
+        "Đây là số tài khoản của shop: 1900xxxx - Ngân hàng ABC - Chủ TK: Shop GenZ."
+      ]
+    },
+    {
+      "tag": "return_policy",
+      "patterns": [
+        "Có được đổi trả không", "Mặc không vừa có đổi được không", "Chính sách đổi hàng", 
+        "Bảo hành thế nào", "đổi size", "trả hàng", "hàng lỗi đổi thế nào", 
+        "chật có được đổi ko", "shop có cho đổi ko", "đổi trả", "chính sách bảo hành",
+        "đổi mẫu khác được không", "hoàn tiền được không", "trả lại hàng",
+        "quy định đổi trả", "ship sai hàng thì sao", "bao đổi trả không"
+      ],
+      "responses": [
+        "Shop hỗ trợ đổi size trong vòng 7 ngày nếu sản phẩm còn nguyên tem mác ạ.",
+        "Nếu không vừa size hoặc có lỗi từ nhà sản xuất, shop hỗ trợ đổi mới hoàn toàn miễn phí ạ.",
+        "Bạn giữ lại tem mác và quay video mở hàng để được hỗ trợ đổi trả tốt nhất nhé."
+      ]
+    },
+    {
+      "tag": "store_info",
+      "patterns": [
+        "Địa chỉ shop ở đâu", "Shop có cửa hàng không", "Mình qua thử đồ được không", 
+        "shop ở đâu", "xin địa chỉ", "địa chỉ kho", "cửa hàng ở đâu", 
+        "có chi nhánh hà nội không", "ghé shop thử được không", "đến tận nơi mua",
+        "vị trí shop", "shop ở tỉnh nào", "có store không", "qua xem trực tiếp"
+      ],
+      "responses": [
+        "Kho tổng của shop tại TP.HCM. Hiện shop chủ yếu bán Online và ship toàn quốc ạ.",
+        "Dạ hiện tại shop chỉ bán Online, bạn cứ yên tâm về chất lượng, được kiểm hàng trước khi nhận ạ."
+      ]
+    },
+    {
+      "tag": "human_support",
+      "patterns": [
+        "Gặp nhân viên", "Tư vấn viên đâu", "Mình muốn nói chuyện với người thật", 
+        "Bot trả lời chán quá", "gặp chủ shop", "tư vấn trực tiếp", 
+        "alo chủ shop", "gọi cho tôi", "nhân viên đâu", "admin đâu",
+        "muốn gặp người", "bot ngu quá", "không hiểu ý tôi"
+      ],
+      "responses": [
+        "Dạ hiện tại các bạn nhân viên đang bận đóng hàng. Bạn cứ để lại câu hỏi, lát nữa sẽ có người rep ngay ạ!",
+        "Xin lỗi vì sự bất tiện này. Bạn để lại số điện thoại, nhân viên shop sẽ gọi lại tư vấn kỹ hơn nhé."
+      ]
+    }
+  ]
+}
